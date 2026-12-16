@@ -3,6 +3,7 @@ import {
   isEntraAuthConfigured,
   isGoogleAuthConfigured,
 } from "@/lib/auth/session";
+import { PasskeyLoginButton } from "@/components/PasskeyLoginButton";
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden:
@@ -49,6 +50,7 @@ export default async function LoginPage({
         )}
 
         <div className="space-y-3">
+          <PasskeyLoginButton />
           {(googleReady || showBoth) && (
             <a
               href="/api/auth/google"

@@ -267,3 +267,26 @@ export const moodEntries = wellbeingSchema.table(
   },
   (table) => [index("idx_mood_entries_date").on(table.checkinDate)]
 );
+
+// ============================================================================
+// 6. PASSKEY / WINDOWS HELLO (WEBAUTHN, public schema)
+// ============================================================================
+
+export const passkeyCredentials = pgTable("passkey_credentials", {
+  id: text("id").primaryKey(),
+  userEmail: text("user_email").notNull(),
+  publicKey: text("public_key").notNull(), // base64url
+  counter: integer("counter").notNull().default(0),
+  transports: jsonb("transports").$type<string[]>().notNull().default([]),
+  deviceName: text("device_name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
+export const passkeyChallenges = pgTable("passkey_challenges", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  challenge: text("challenge").notNull().unique(),
+  purpose: text("purpose").notNull(), // 'register' | 'login'
+  userEmail: text("user_email"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

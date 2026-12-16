@@ -17,6 +17,7 @@ import type {
   SchoolSystemConnector,
 } from "@/lib/connectors/types";
 import type { ConflictSummary } from "@/lib/analytics/truth-comparison";
+import { PasskeyRegisterCard } from "@/components/PasskeyRegisterCard";
 
 interface SyncRun {
   id: string;
@@ -32,11 +33,13 @@ export function IntegrationsClient({
   configFlags,
   syncRuns,
   conflictSummary,
+  passkeyCount,
 }: {
   connectors: SchoolSystemConnector[];
   configFlags: ConnectorConfigFlags;
   syncRuns: SyncRun[];
   conflictSummary: ConflictSummary;
+  passkeyCount: number;
 }) {
   const router = useRouter();
   const [runningId, setRunningId] = useState<string | null>(null);
@@ -196,6 +199,7 @@ export function IntegrationsClient({
       )}
 
       {/* Privacy Architecture Banner */}
+      <PasskeyRegisterCard passkeyCount={passkeyCount} />
       <section className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm text-emerald-900">
         <div className="flex items-start gap-3">
           <Shield className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0" />

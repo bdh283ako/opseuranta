@@ -1,5 +1,5 @@
 import { desc } from "drizzle-orm";
-import { db, externalSyncRuns } from "@/db";
+import { db, externalSyncRuns, passkeyCredentials } from "@/db";
 import {
   CONNECTOR_REGISTRY,
   getConnectorConfigFlags,
@@ -10,13 +10,14 @@ import { IntegrationsClient } from "@/components/IntegrationsClient";
 export const dynamic = "force-dynamic";
 
 export default async function IntegrationsPage() {
-  const [runs, conflictSummary] = await Promise.all([
+  const [runs, conflictSummary, passkeys] = await Promise.all([
     db
       .select()
       .from(externalSyncRuns)
       .orderBy(desc(externalSyncRuns.startedAt))
       .limit(20),
     getConflictSummary(),
+    db.select({ id: passkeyCredentials.id }).from(passkeyCredentials),
   ]);
 
   const serializedRuns = runs.map((r) => ({
@@ -34,6 +35,7 @@ export default async function IntegrationsPage() {
       configFlags={getConnectorConfigFlags()}
       syncRuns={serializedRuns}
       conflictSummary={conflictSummary}
+      passkeyCount={passkeys.length}
     />
   );
 }
