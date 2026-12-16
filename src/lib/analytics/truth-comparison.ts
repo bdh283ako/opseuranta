@@ -57,6 +57,8 @@ export interface CourseComparisonRow {
   discrepancyTypes: DiscrepancyType[];
   creditsDelta: number | null;
   discrepancyReasons: string[];
+  hasHistoricalMoodle: boolean;
+  historicalMoodleNote: string | null;
 }
 
 export interface ScheduleComparisonSummary {
@@ -103,6 +105,7 @@ export interface TruthComparisonReport {
     totalRawCredits: number;
     totalExternalCredits: number;
     totalCreditsDelta: number;
+    historicalMoodleCount: number;
   };
   scheduleSummary: ScheduleComparisonSummary;
   sourceStats: SourceStat[];
@@ -251,10 +254,27 @@ export async function getTruthComparisonReport(): Promise<TruthComparisonReport>
   let externalOnlyCount = 0;
   let totalRawCredits = 0;
   let totalExternalCredits = 0;
+  let historicalMoodleCount = 0;
 
   for (const [key, entry] of grouped.entries()) {
     const rawPrimary = entry.rawRows[0] ?? null;
-    const extPrimary = entry.extRows[0] ?? null;
+    // Prefer PEPPI_TRANSCRIPT over open Moodle when both exist for the same course
+    const peppiRow = entry.extRows.find(
+      (r) => r.externalSource === "PEPPI_TRANSCRIPT"
+    );
+    const openMoodleRow = entry.extRows.find(
+      (r) =>
+        r.externalSource === "moodle" &&
+        r.status !== "completed" &&
+        r.status !== "awaiting_grade"
+    );
+    const hasHistoricalMoodle = Boolean(
+      peppiRow && peppiRow.status === "completed" && openMoodleRow
+    );
+    if (hasHistoricalMoodle) {
+      historicalMoodleCount++;
+    }
+    const extPrimary = peppiRow ?? entry.extRows[0] ?? null;
 
     const rawSnap: CourseSideSnapshot | null = rawPrimary
       ? {
@@ -381,6 +401,10 @@ export async function getTruthComparisonReport(): Promise<TruthComparisonReport>
       discrepancyTypes,
       creditsDelta,
       discrepancyReasons,
+      hasHistoricalMoodle,
+      historicalMoodleNote: hasHistoricalMoodle
+        ? `Avoin Moodle-toteutus (${openMoodleRow?.name ?? "Moodle"}) ohitettu, koska kurssi on suoritettu Pepissä.`
+        : null,
     });
   }
 
@@ -477,6 +501,7 @@ export async function getTruthComparisonReport(): Promise<TruthComparisonReport>
       totalRawCredits: Number(totalRawCredits.toFixed(1)),
       totalExternalCredits: Number(totalExternalCredits.toFixed(1)),
       totalCreditsDelta: Number((totalExternalCredits - totalRawCredits).toFixed(1)),
+      historicalMoodleCount,
     },
     scheduleSummary: {
       totalRawStudyHours,

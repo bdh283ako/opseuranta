@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { db, courses, degreeModules } from "@/db";
+import { normalizeCourseCode } from "@/lib/connectors/event-canonicalizer";
 import { CoursesClient } from "@/components/CoursesClient";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function CoursesPage() {
         gradeNumeric: courses.gradeNumeric,
         gradeLabel: courses.gradeLabel,
         notes: courses.notes,
+        externalSource: courses.externalSource,
       })
       .from(courses)
       .leftJoin(degreeModules, eq(courses.moduleId, degreeModules.id))
@@ -34,5 +36,24 @@ export default async function CoursesPage() {
       .orderBy(asc(degreeModules.sortOrder)),
   ]);
 
-  return <CoursesClient initialCourses={allCourses} modules={allModules} />;
+  const peppiCompletedCodes = new Set(
+    allCourses
+      .filter((c) => c.externalSource === "PEPPI_TRANSCRIPT" && c.status === "completed")
+      .map((c) => normalizeCourseCode(c.courseCode))
+      .filter((c): c is string => Boolean(c))
+  );
+
+  const enrichedCourses = allCourses.map((c) => {
+    const code = normalizeCourseCode(c.courseCode);
+    const archivedByPeppi = Boolean(
+      c.externalSource === "moodle" &&
+        c.status !== "completed" &&
+        c.status !== "awaiting_grade" &&
+        code &&
+        peppiCompletedCodes.has(code)
+    );
+    return { ...c, archivedByPeppi };
+  });
+
+  return <CoursesClient initialCourses={enrichedCourses} modules={allModules} />;
 }

@@ -21,6 +21,7 @@ interface CourseItem {
   gradeNumeric: number | null;
   gradeLabel: string | null;
   notes: string | null;
+  archivedByPeppi?: boolean;
 }
 
 interface ModuleOption {
@@ -59,6 +60,7 @@ export function CoursesClient({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [instFilter, setInstFilter] = useState("all");
+  const [showMoodleHistory, setShowMoodleHistory] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
 
   // Add form state
@@ -76,8 +78,14 @@ export function CoursesClient({
     [initialCourses]
   );
 
+  const archivedCount = useMemo(
+    () => initialCourses.filter((c) => c.archivedByPeppi).length,
+    [initialCourses]
+  );
+
   const filtered = useMemo(() => {
     return initialCourses.filter((c) => {
+      if (!showMoodleHistory && c.archivedByPeppi) return false;
       if (statusFilter !== "all" && c.status !== statusFilter) return false;
       if (instFilter !== "all" && c.institution !== instFilter) return false;
       if (search.trim()) {
@@ -90,7 +98,7 @@ export function CoursesClient({
       }
       return true;
     });
-  }, [initialCourses, statusFilter, instFilter, search]);
+  }, [initialCourses, statusFilter, instFilter, search, showMoodleHistory]);
 
   const totalFilteredCredits = filtered.reduce((sum, c) => sum + Number(c.credits), 0);
 
@@ -304,6 +312,17 @@ export function CoursesClient({
               </option>
             ))}
           </select>
+          {archivedCount > 0 && (
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showMoodleHistory}
+                onChange={(e) => setShowMoodleHistory(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              <span>Näytä Moodle-historia ({archivedCount})</span>
+            </label>
+          )}
         </div>
       </div>
 

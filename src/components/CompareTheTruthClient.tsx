@@ -30,6 +30,7 @@ export function CompareTheTruthClient({
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [showMoodleHistory, setShowMoodleHistory] = useState(false);
 
   const availableSources = useMemo(
     () => report.sourceStats.map((s) => s.source),
@@ -287,6 +288,19 @@ export function CompareTheTruthClient({
               className="rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs"
             />
           </div>
+          {report.summary.historicalMoodleCount > 0 && (
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showMoodleHistory}
+                onChange={(e) => setShowMoodleHistory(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              <span>
+                Ristiintarkasta Moodle-historia ({report.summary.historicalMoodleCount})
+              </span>
+            </label>
+          )}
         </div>
       </div>
 
@@ -376,6 +390,11 @@ export function CompareTheTruthClient({
                         </ul>
                       ) : (
                         <span className="text-emerald-700">Tiedot täsmäävät.</span>
+                      )}
+                      {showMoodleHistory && row.hasHistoricalMoodle && row.historicalMoodleNote && (
+                        <div className="mt-1.5 rounded bg-slate-100 px-2 py-1 text-[11px] text-slate-700">
+                          {row.historicalMoodleNote}
+                        </div>
                       )}
                     </td>
                   </tr>
