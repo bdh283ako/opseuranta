@@ -1,13 +1,19 @@
 import { GraduationCap, ShieldCheck, AlertCircle } from "lucide-react";
+import {
+  isEntraAuthConfigured,
+  isGoogleAuthConfigured,
+} from "@/lib/auth/session";
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden:
-    "Tällä Google-tilillä ei ole pääsyoikeutta. Tarkista AUTH_ALLOWED_EMAILS-asetus.",
+    "Tällä tilillä ei ole pääsyoikeutta. Tarkista AUTH_ALLOWED_EMAILS-asetus.",
   not_configured:
-    "Google OAuth -ympäristömuuttujat (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_SECRET, AUTH_ALLOWED_EMAILS) puuttuvat palvelimelta.",
+    "Kirjautumisen ympäristömuuttujat (GOOGLE_CLIENT_ID / ENTRA_CLIENT_ID, AUTH_SECRET, AUTH_ALLOWED_EMAILS) puuttuvat palvelimelta.",
   oauth_failed:
-    "Google-kirjautuminen epäonnistui tai istunto vanheni. Yritä uudelleen.",
+    "Kirjautuminen epäonnistui tai istunto vanheni. Yritä uudelleen.",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
@@ -18,6 +24,10 @@ export default async function LoginPage({
   const errKey = params.error;
   const errText = errKey ? ERROR_MESSAGES[errKey] ?? "Kirjautuminen epäonnistui." : null;
 
+  const googleReady = isGoogleAuthConfigured();
+  const entraReady = isEntraAuthConfigured();
+  const showBoth = !googleReady && !entraReady;
+
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-6">
@@ -27,7 +37,7 @@ export default async function LoginPage({
           </div>
           <h1 className="mt-4 text-xl font-bold text-slate-900">Opseuranta</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Kirjaudu sisään Google-tililläsi jatkaaksesi opintojen seurantaan.
+            Kirjaudu sisään jatkaaksesi opintojen seurantaan.
           </p>
         </div>
 
@@ -38,12 +48,24 @@ export default async function LoginPage({
           </div>
         )}
 
-        <a
-          href="/api/auth/google"
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
-        >
-          Kirjaudu Google-tilillä
-        </a>
+        <div className="space-y-3">
+          {(googleReady || showBoth) && (
+            <a
+              href="/api/auth/google"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+            >
+              Kirjaudu Google-tilillä
+            </a>
+          )}
+          {(entraReady || showBoth) && (
+            <a
+              href="/api/auth/entra"
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors"
+            >
+              Kirjaudu Microsoft / Entra ID -tilillä
+            </a>
+          )}
+        </div>
 
         <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600">
           <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />

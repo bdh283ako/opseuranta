@@ -16,6 +16,18 @@ export function isGoogleAuthConfigured(): boolean {
   );
 }
 
+export function isEntraAuthConfigured(): boolean {
+  return Boolean(
+    process.env.ENTRA_CLIENT_ID?.trim() &&
+      process.env.ENTRA_CLIENT_SECRET?.trim() &&
+      process.env.AUTH_SECRET?.trim()
+  );
+}
+
+export function isAnyAuthConfigured(): boolean {
+  return isGoogleAuthConfigured() || isEntraAuthConfigured();
+}
+
 export function isEmailAllowed(email: string): boolean {
   const raw = process.env.AUTH_ALLOWED_EMAILS?.trim();
   if (!raw) {

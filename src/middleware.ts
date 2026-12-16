@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
-  isGoogleAuthConfigured,
+  isAnyAuthConfigured,
   verifySessionToken,
 } from "@/lib/auth/session";
 
@@ -12,7 +12,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const configured = isGoogleAuthConfigured();
+  const configured = isAnyAuthConfigured();
   if (!configured) {
     // Local development without OAuth env vars: allow through
     if (process.env.NODE_ENV !== "production") {

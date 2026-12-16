@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
-  isGoogleAuthConfigured,
+  isAnyAuthConfigured,
   verifySessionToken,
 } from "@/lib/auth/session";
 
 export async function GET(req: NextRequest) {
   const authRequired =
-    isGoogleAuthConfigured() || process.env.NODE_ENV === "production";
+    isAnyAuthConfigured() || process.env.NODE_ENV === "production";
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = token ? await verifySessionToken(token) : null;
 
