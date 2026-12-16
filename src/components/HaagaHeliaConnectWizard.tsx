@@ -176,141 +176,15 @@ export function HaagaHeliaConnectWizard({
         </div>
       )}
 
-      {/* 3 Main Sources */}
+      {/* 3 Main Sources: 1. Peppi (Suoritukset), 2. Moodle (Nykytilanne), 3. Lukkarikone (Tulevat) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* 1. Lukkarikone */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold text-slate-900">
-                <Calendar className="h-5 w-5 text-indigo-600" />
-                1. Lukkarikone (Aikataulut)
-              </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  sourceStatus.lukkarikoneEventsCount > 0
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {sourceStatus.lukkarikoneEventsCount > 0
-                  ? `Kytketty (${sourceStatus.lukkarikoneEventsCount} kpl)`
-                  : "Odottaa kytkentää"}
-              </span>
-            </div>
-            <div className="flex justify-end">
-              <a
-                href="https://lukkarit.haaga-helia.fi/"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
-              >
-                Avaa Lukkarikone <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
-              <li>Kirjaudu Lukkarikoneeseen ja valitse lukujärjestysversio.</li>
-              <li>Valitse yläpalkista <strong>Sisältölistaus</strong> (Index).</li>
-              <li>Valitse <strong>Jaa kalenteri</strong> (Share Calendar) ja kopioi <code>https://</code>-linkki.</li>
-            </ol>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitIcal("lukkarikone", lukkariUrl);
-            }}
-            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
-          >
-            <input
-              type="url"
-              required
-              placeholder="https://lukkarit.haaga-helia.fi/..."
-              value={lukkariUrl}
-              onChange={(e) => setLukkariUrl(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={busy !== null || !lukkariUrl.trim()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${busy === "lukkarikone" ? "animate-spin" : ""}`} />
-              {busy === "lukkarikone" ? "Tuodaan..." : "Tuo lukujärjestys"}
-            </button>
-          </form>
-        </section>
-
-        {/* 2. Moodle iCal */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold text-slate-900">
-                <BookOpen className="h-5 w-5 text-amber-600" />
-                2. Moodle (Määräajat)
-              </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  sourceStatus.moodleEventsCount > 0
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {sourceStatus.moodleEventsCount > 0
-                  ? `Kytketty (${sourceStatus.moodleEventsCount} kpl)`
-                  : "Odottaa kytkentää"}
-              </span>
-            </div>
-            <div className="flex justify-end">
-              <a
-                href="https://hhmoodle.haaga-helia.fi/calendar/export.php"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
-              >
-                Avaa Moodle-kalenteri <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
-              <li>Avaa Moodlen <strong>Kalenteri → Vie kalenteri</strong> (Export calendar).</li>
-              <li>Valitse <strong>Kaikki tapahtumat</strong> ja haluttu aikaväli.</li>
-              <li>Valitse <strong>Hae URL-osoite</strong> (Get URL address) ja liitä alle.</li>
-            </ol>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitIcal("moodle_ical", moodleIcalUrl);
-            }}
-            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
-          >
-            <input
-              type="url"
-              required
-              placeholder="https://hhmoodle.haaga-helia.fi/calendar/export_execute.php?..."
-              value={moodleIcalUrl}
-              onChange={(e) => setMoodleIcalUrl(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={busy !== null || !moodleIcalUrl.trim()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${busy === "moodle_ical" ? "animate-spin" : ""}`} />
-              {busy === "moodle_ical" ? "Tuodaan..." : "Tuo määräajat"}
-            </button>
-          </form>
-        </section>
-
-        {/* 3. Peppi Transcript */}
+        {/* 1. Peppi Transcript */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 font-semibold text-slate-900">
                 <FileText className="h-5 w-5 text-emerald-600" />
-                3. Peppi (Suoritusote)
+                1. Peppi – Suoritukset
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -335,8 +209,8 @@ export function HaagaHeliaConnectWizard({
               </a>
             </div>
             <p className="text-xs text-slate-600">
-              Vie tai kopioi suoritusotteesi CSV-, TSV- tai tekstimuodossa. HETU ja osoitetiedot
-              poistetaan automaattisesti ennen tallennusta.
+              Viralliset opintopisteet, arvosanat ja hyväksiluvut (CSV/TSV/teksti). HETU ja
+              osoitetiedot poistetaan automaattisesti ennen tallennusta.
             </p>
           </div>
 
@@ -364,6 +238,132 @@ export function HaagaHeliaConnectWizard({
                 {busy === "peppi" ? "Tuodaan..." : "Tuo suoritukset"}
               </button>
             </div>
+          </form>
+        </section>
+
+        {/* 2. Moodle iCal */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <BookOpen className="h-5 w-5 text-amber-600" />
+                2. Moodle – Nykytilanne
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  sourceStatus.moodleEventsCount > 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sourceStatus.moodleEventsCount > 0
+                  ? `Kytketty (${sourceStatus.moodleEventsCount} kpl)`
+                  : "Odottaa kytkentää"}
+              </span>
+            </div>
+            <div className="flex justify-end">
+              <a
+                href="https://hhmoodle.haaga-helia.fi/calendar/export.php"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                Avaa Moodle-kalenteri <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
+              <li>Avaa Moodlen <strong>Kalenteri → Vie kalenteri</strong> (käynnissä olevat kurssit &amp; tehtävät).</li>
+              <li>Valitse <strong>Kaikki tapahtumat</strong> ja haluttu aikaväli.</li>
+              <li>Valitse <strong>Hae URL-osoite</strong> (Get URL address) ja liitä alle.</li>
+            </ol>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitIcal("moodle_ical", moodleIcalUrl);
+            }}
+            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
+          >
+            <input
+              type="url"
+              required
+              placeholder="https://hhmoodle.haaga-helia.fi/calendar/export_execute.php?..."
+              value={moodleIcalUrl}
+              onChange={(e) => setMoodleIcalUrl(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || !moodleIcalUrl.trim()}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy === "moodle_ical" ? "animate-spin" : ""}`} />
+              {busy === "moodle_ical" ? "Tuodaan..." : "Tuo Moodlen tilanne"}
+            </button>
+          </form>
+        </section>
+
+        {/* 3. Lukkarikone (Upcoming only) */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <Calendar className="h-5 w-5 text-indigo-600" />
+                3. Lukkarikone – Tulevat
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  sourceStatus.lukkarikoneEventsCount > 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sourceStatus.lukkarikoneEventsCount > 0
+                  ? `Kytketty (${sourceStatus.lukkarikoneEventsCount} kpl)`
+                  : "Odottaa kytkentää"}
+              </span>
+            </div>
+            <div className="flex justify-end">
+              <a
+                href="https://lukkarit.haaga-helia.fi/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                Avaa Lukkarikone <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
+              <li>Kirjaudu Lukkarikoneeseen ja valitse lukujärjestysversio.</li>
+              <li>Valitse <strong>Sisältölistaus → Jaa kalenteri</strong> ja kopioi <code>https://</code>-linkki.</li>
+              <li>Tuodaan vain <strong>tulevat</strong> luennot ja kontaktikerrat (menneet ohitetaan).</li>
+            </ol>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitIcal("lukkarikone", lukkariUrl);
+            }}
+            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
+          >
+            <input
+              type="url"
+              required
+              placeholder="https://lukkarit.haaga-helia.fi/..."
+              value={lukkariUrl}
+              onChange={(e) => setLukkariUrl(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || !lukkariUrl.trim()}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy === "lukkarikone" ? "animate-spin" : ""}`} />
+              {busy === "lukkarikone" ? "Tuodaan..." : "Tuo tuleva lukujärjestys"}
+            </button>
           </form>
         </section>
       </div>

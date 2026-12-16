@@ -103,8 +103,18 @@ export async function syncIcalFeed(options?: {
     const parsed = ical.sync.parseICS(icsText);
 
     const normalizedEvents: NormalizedEvent[] = [];
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    let skippedPastEvents = 0;
+
     for (const entry of Object.values(parsed)) {
       if (!entry || entry.type !== "VEVENT") continue;
+
+      const startAt = entry.start ? new Date(entry.start) : null;
+      if (target === "lukkarikone" && startAt && startAt < startOfToday) {
+        skippedPastEvents++;
+        continue;
+      }
 
       // Privacy: explicitly ignore attendee, organizer, contact fields
       const rawTitle = sanitizeExternalText(
@@ -215,6 +225,7 @@ export async function syncIcalFeed(options?: {
         recordsImported: upserted,
         summary: sanitizeLogSummary({
           eventsParsed: normalizedEvents.length,
+          skippedPastEvents,
           eventsUpserted: upserted,
           matchedToCourses,
         }),

@@ -8,14 +8,16 @@ export async function GET() {
       .select({
         externalId: courseAssessments.externalId,
         confirmedSources: courseAssessments.confirmedSources,
+        dueAt: courseAssessments.dueAt,
       })
       .from(courseAssessments),
   ]);
 
-  const hasLukkarikone = allAssessments.some(
-    (a) =>
-      a.externalId?.startsWith("lukkarikone:") ||
-      a.confirmedSources.includes("LUKKARIKONE_ICAL")
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+
+  const hasPeppi = allCourses.some(
+    (c) => c.externalSource === "PEPPI_TRANSCRIPT"
   );
   const hasMoodle =
     allCourses.some((c) => c.externalSource === "moodle") ||
@@ -25,21 +27,24 @@ export async function GET() {
         a.confirmedSources.includes("MOODLE_ICAL") ||
         a.confirmedSources.includes("MOODLE_REST")
     );
-  const hasPeppi = allCourses.some(
-    (c) => c.externalSource === "PEPPI_TRANSCRIPT"
+  const hasLukkarikone = allAssessments.some(
+    (a) =>
+      (a.externalId?.startsWith("lukkarikone:") ||
+        a.confirmedSources.includes("LUKKARIKONE_ICAL")) &&
+      (!a.dueAt || a.dueAt >= startOfToday)
   );
 
   const missingSources: string[] = [];
   const connectedSources: string[] = [];
 
-  if (hasLukkarikone) connectedSources.push("Lukkarikone (iCal)");
-  else missingSources.push("Lukkarikone (iCal)");
+  if (hasPeppi) connectedSources.push("Peppi (MyNet): Suoritukset");
+  else missingSources.push("Peppi (MyNet): Suoritukset");
 
-  if (hasMoodle) connectedSources.push("Moodle (iCal / REST)");
-  else missingSources.push("Moodle (iCal / REST)");
+  if (hasMoodle) connectedSources.push("Moodle: Nykytilanne");
+  else missingSources.push("Moodle: Nykytilanne");
 
-  if (hasPeppi) connectedSources.push("Peppi (MyNet)");
-  else missingSources.push("Peppi (MyNet)");
+  if (hasLukkarikone) connectedSources.push("Lukkarikone: Tulevat aikataulut");
+  else missingSources.push("Lukkarikone: Tulevat aikataulut");
 
   return NextResponse.json(
     { missingSources, connectedSources },
