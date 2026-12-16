@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "next lint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
@@ -14,6 +14,9 @@
     "db:branch:create": "tsx scripts/db-branch.ts create",
     "db:branch:drop": "tsx scripts/db-branch.ts drop",
     "import:raw": "tsx scripts/import-raw-excel.ts"
+  },
+  "engines": {
+    "node": "22.x"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -27,6 +30,7 @@
     "react-dom": "^19.0.0",
     "recharts": "^2.15.1",
     "tailwind-merge": "^3.0.2",
+    "tsx": "^4.19.3",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -37,7 +41,6 @@
     "@types/react-dom": "^19.0.4",
     "drizzle-kit": "^0.30.6",
     "tailwindcss": "^4.0.14",
-    "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }
 }

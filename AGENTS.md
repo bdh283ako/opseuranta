@@ -6,3 +6,4 @@
 2. **Ei koskaan esitysdataa GitHubiin:** Älä koskaan commitoi tai pushaa `.pptx`-, `.odp`- tai `.pdf`-esityksiä, niistä purettuja dioja/kaavioita tai niissä esiintyviä henkilökohtaisia lukuja.
 3. **Ei koskaan salaisuuksia tai PII-tietoja:** `.env*` (paitsi `.env.example`), iCal-URL-osoitteet, Moodle-tokenit, HETU:t, opiskelijanumerot ja henkilönimet pysyvät aina pois versionhallinnasta ja lokeista.
 4. **Skeemaeristys:** Ulkoiset liittimet ja `/comparethetruth` eivät koskaan lue tai kirjoita `wellbeing`-skeemaan (`touchesWellbeingSchema: false`).
+5. **Kaikki koodi GitHub-putken kautta:** Tuotantodeployt Scalingoon tehdään yksinomaan GitHubin kautta (`origin/main` → Scalingo GitHub Auto-Deploy). Suora `git push scalingo` CLI:stä on kielletty.

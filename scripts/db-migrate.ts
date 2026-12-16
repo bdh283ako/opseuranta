@@ -5,7 +5,12 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createPool } from "../src/db";
 
 const envPath = path.join(process.cwd(), ".env.local");
-if (!process.env.DATABASE_URL && fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
+if (
+  !process.env.DATABASE_URL &&
+  !process.env.SCALINGO_POSTGRESQL_URL &&
+  fs.existsSync(envPath) &&
+  typeof process.loadEnvFile === "function"
+) {
   process.loadEnvFile(envPath);
 }
 

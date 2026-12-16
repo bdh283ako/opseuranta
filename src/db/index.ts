@@ -22,7 +22,7 @@ function buildPoolConfig(connectionString: string): PoolConfig {
       sslmode === "no-verify"
     ) {
       ssl = {
-        rejectUnauthorized: sslmode !== "no-verify",
+        rejectUnauthorized: sslmode === "verify-full" || sslmode === "verify-ca",
       };
     }
   } catch {
@@ -39,7 +39,11 @@ function buildPoolConfig(connectionString: string): PoolConfig {
 }
 
 export function createPool(connectionString?: string): Pool {
-  const url = connectionString ?? process.env.DATABASE_URL ?? DEFAULT_LOCAL_URL;
+  const url =
+    connectionString ??
+    process.env.DATABASE_URL ??
+    process.env.SCALINGO_POSTGRESQL_URL ??
+    DEFAULT_LOCAL_URL;
   return new Pool(buildPoolConfig(url));
 }
 
