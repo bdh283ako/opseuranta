@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { db, courses } from "@/db";
 import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
@@ -72,7 +73,17 @@ export async function GET(req: NextRequest) {
       name: userInfo.name,
     });
 
-    const res = NextResponse.redirect(`${appUrl}/`);
+    let targetPath = "/";
+    try {
+      const existing = await db.select({ id: courses.id }).from(courses).limit(1);
+      if (existing.length === 0) {
+        targetPath = "/aloitus";
+      }
+    } catch {
+      targetPath = "/aloitus";
+    }
+
+    const res = NextResponse.redirect(`${appUrl}${targetPath}`);
     res.cookies.delete(OAUTH_STATE_COOKIE_NAME);
     res.cookies.set(SESSION_COOKIE_NAME, sessionJwt, {
       httpOnly: true,

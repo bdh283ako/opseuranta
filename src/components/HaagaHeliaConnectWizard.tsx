@@ -16,7 +16,18 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-export function HaagaHeliaConnectWizard() {
+export interface SourceStatusCounts {
+  lukkarikoneEventsCount: number;
+  moodleEventsCount: number;
+  peppiCoursesCount: number;
+  totalCoursesCount: number;
+}
+
+export function HaagaHeliaConnectWizard({
+  sourceStatus,
+}: {
+  sourceStatus: SourceStatusCounts;
+}) {
   const router = useRouter();
 
   const [lukkariUrl, setLukkariUrl] = useState("");
@@ -108,12 +119,20 @@ export function HaagaHeliaConnectWizard() {
             Ohjattu käyttöönotto julkisille ja opiskelijakohtaisille syötteille ilman salasanan tallennusta.
           </p>
         </div>
-        <Link
-          href="/integraatiot"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Tietolähteet & lokit <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={sourceStatus.totalCoursesCount > 0 ? "/" : "/?skipOnboarding=1"}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            Siirry tilannekuvaan <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <Link
+            href="/integraatiot"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Tietolähteet & lokit <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       {/* Privacy Guarantee */}
@@ -159,13 +178,26 @@ export function HaagaHeliaConnectWizard() {
                 <Calendar className="h-5 w-5 text-indigo-600" />
                 1. Lukkarikone (Aikataulut)
               </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  sourceStatus.lukkarikoneEventsCount > 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sourceStatus.lukkarikoneEventsCount > 0
+                  ? `Kytketty (${sourceStatus.lukkarikoneEventsCount} kpl)`
+                  : "Odottaa kytkentää"}
+              </span>
+            </div>
+            <div className="flex justify-end">
               <a
                 href="https://lukkarit.haaga-helia.fi/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
               >
-                Avaa <ExternalLink className="h-3 w-3" />
+                Avaa Lukkarikone <ExternalLink className="h-3 w-3" />
               </a>
             </div>
             <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
@@ -209,13 +241,26 @@ export function HaagaHeliaConnectWizard() {
                 <BookOpen className="h-5 w-5 text-amber-600" />
                 2. Moodle (Määräajat)
               </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  sourceStatus.moodleEventsCount > 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sourceStatus.moodleEventsCount > 0
+                  ? `Kytketty (${sourceStatus.moodleEventsCount} kpl)`
+                  : "Odottaa kytkentää"}
+              </span>
+            </div>
+            <div className="flex justify-end">
               <a
                 href="https://hhmoodle.haaga-helia.fi/calendar/export.php"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
               >
-                Avaa <ExternalLink className="h-3 w-3" />
+                Avaa Moodle-kalenteri <ExternalLink className="h-3 w-3" />
               </a>
             </div>
             <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
@@ -259,13 +304,26 @@ export function HaagaHeliaConnectWizard() {
                 <FileText className="h-5 w-5 text-emerald-600" />
                 3. Peppi (Suoritusote)
               </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  sourceStatus.peppiCoursesCount > 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sourceStatus.peppiCoursesCount > 0
+                  ? `Kytketty (${sourceStatus.peppiCoursesCount} kurssia)`
+                  : "Odottaa kytkentää"}
+              </span>
+            </div>
+            <div className="flex justify-end">
               <a
                 href="https://peppi.haaga-helia.fi/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
               >
-                Avaa <ExternalLink className="h-3 w-3" />
+                Avaa Peppi <ExternalLink className="h-3 w-3" />
               </a>
             </div>
             <p className="text-xs text-slate-600">
