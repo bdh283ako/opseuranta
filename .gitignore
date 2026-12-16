@@ -1,0 +1,46 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug & logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# env files (never commit credentials)
+.env*
+!.env.example
+
+# raw personal source data & exports (GDPR: mood diary, transcripts, personal notes)
+/RAW/
+*.xlsx
+*.xls
+*.pptx
+*.csv
+*.tsv
+*.pdf
+*.ics
+
+# local database dumps, backups & temp scripts
+*.dump
+*.pgdump
+*.sql.bak
+pgdata/
+/scripts/_*
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

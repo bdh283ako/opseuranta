@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: opseuranta-postgres
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=64MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "maintenance_work_mem=32MB"
+      - "-c"
+      - "max_connections=20"
+    environment:
+      POSTGRES_USER: opseuranta
+      POSTGRES_PASSWORD: opseuranta_local
+      POSTGRES_DB: opseuranta
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - opseuranta_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opseuranta -d opseuranta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  opseuranta_pgdata:
