@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     sameSite: "lax",
     secure: appUrl.startsWith("https://"),
     path: "/",
-    maxAge: 60 * 60 * 12,
+    maxAge: 60 * 60 * 24,
   });
 
   return res;

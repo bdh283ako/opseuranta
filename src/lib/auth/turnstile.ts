@@ -32,7 +32,7 @@ export async function createHumanToken(): Promise<string> {
   return new SignJWT({ purpose: "turnstile_human" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("12h")
+    .setExpirationTime("24h")
     .sign(getSecretKey());
 }
 
