@@ -1,0 +1,351 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Calendar,
+  BookOpen,
+  FileText,
+  ExternalLink,
+  ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  Compass,
+  ArrowRight,
+} from "lucide-react";
+
+export function HaagaHeliaConnectWizard() {
+  const router = useRouter();
+
+  const [lukkariUrl, setLukkariUrl] = useState("");
+  const [moodleIcalUrl, setMoodleIcalUrl] = useState("");
+  const [peppiText, setPeppiText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  async function submitIcal(target: "lukkarikone" | "moodle_ical", url: string) {
+    if (!url.trim()) return;
+    setBusy(target);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/sync/ical", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, feedUrl: url.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus({ type: "err", text: data.error ?? "Kalenterisyötteen tuonti epäonnistui." });
+        return;
+      }
+      if (target === "lukkarikone") setLukkariUrl("");
+      else setMoodleIcalUrl("");
+
+      setStatus({
+        type: "ok",
+        text: `${
+          target === "lukkarikone" ? "Lukkarikone" : "Moodle-kalenteri"
+        } tuotu: ${data.result?.eventsUpserted ?? 0} tapahtumaa (${
+          data.result?.matchedToCourses ?? 0
+        } yhdistetty kurssiin).`,
+      });
+      router.refresh();
+    } catch {
+      setStatus({ type: "err", text: "Yhteysvirhe kalenterituonnissa." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submitPeppi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!peppiText.trim()) return;
+    setBusy("peppi");
+    setStatus(null);
+    try {
+      const res = await fetch("/api/sync/peppi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: peppiText }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus({ type: "err", text: data.error ?? "Peppi-tuonti epäonnistui." });
+        return;
+      }
+      setPeppiText("");
+      setStatus({
+        type: "ok",
+        text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${
+          data.result?.coursesInserted ?? 0
+        } uutta, ${data.result?.coursesUpdated ?? 0} päivitetty).`,
+      });
+      router.refresh();
+    } catch {
+      setStatus({ type: "err", text: "Yhteysvirhe Peppi-tuonnissa." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handlePeppiFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPeppiText(await file.text());
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
+            <Compass className="h-6 w-6 text-indigo-600" />
+            Kytke Haaga-Helian datalähteet
+          </h1>
+          <p className="text-sm text-slate-500">
+            Ohjattu käyttöönotto julkisille ja opiskelijakohtaisille syötteille ilman salasanan tallennusta.
+          </p>
+        </div>
+        <Link
+          href="/integraatiot"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Tietolähteet & lokit <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {/* Privacy Guarantee */}
+      <section className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0" />
+          <div>
+            <div className="font-semibold text-sm">Tietosuojatakuu</div>
+            <p className="mt-0.5">
+              Syöttämiäsi iCal-osoitteita tai raakoja suoritusotetekstejä <strong>ei tallenneta</strong>{" "}
+              tietokantaan eikä palvelinlokeihin. Henkilötunnukset, osoitteet, sähköpostit ja muiden
+              osallistujien nimet suodatetaan pois ennen tallennusta, ja{" "}
+              <code>wellbeing</code>-skeema pysyy täysin erillään.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {status && (
+        <div
+          className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${
+            status.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-rose-200 bg-rose-50 text-rose-800"
+          }`}
+        >
+          {status.type === "ok" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{status.text}</span>
+        </div>
+      )}
+
+      {/* 3 Main Sources */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* 1. Lukkarikone */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <Calendar className="h-5 w-5 text-indigo-600" />
+                1. Lukkarikone (Aikataulut)
+              </div>
+              <a
+                href="https://lukkarit.haaga-helia.fi/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                Avaa <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
+              <li>Kirjaudu Lukkarikoneeseen ja valitse lukujärjestysversio.</li>
+              <li>Valitse yläpalkista <strong>Sisältölistaus</strong> (Index).</li>
+              <li>Valitse <strong>Jaa kalenteri</strong> (Share Calendar) ja kopioi <code>https://</code>-linkki.</li>
+            </ol>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitIcal("lukkarikone", lukkariUrl);
+            }}
+            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
+          >
+            <input
+              type="url"
+              required
+              placeholder="https://lukkarit.haaga-helia.fi/..."
+              value={lukkariUrl}
+              onChange={(e) => setLukkariUrl(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || !lukkariUrl.trim()}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy === "lukkarikone" ? "animate-spin" : ""}`} />
+              {busy === "lukkarikone" ? "Tuodaan..." : "Tuo lukujärjestys"}
+            </button>
+          </form>
+        </section>
+
+        {/* 2. Moodle iCal */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <BookOpen className="h-5 w-5 text-amber-600" />
+                2. Moodle (Määräajat)
+              </div>
+              <a
+                href="https://hhmoodle.haaga-helia.fi/calendar/export.php"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                Avaa <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-600">
+              <li>Avaa Moodlen <strong>Kalenteri → Vie kalenteri</strong> (Export calendar).</li>
+              <li>Valitse <strong>Kaikki tapahtumat</strong> ja haluttu aikaväli.</li>
+              <li>Valitse <strong>Hae URL-osoite</strong> (Get URL address) ja liitä alle.</li>
+            </ol>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitIcal("moodle_ical", moodleIcalUrl);
+            }}
+            className="mt-4 space-y-2 border-t border-slate-100 pt-3"
+          >
+            <input
+              type="url"
+              required
+              placeholder="https://hhmoodle.haaga-helia.fi/calendar/export_execute.php?..."
+              value={moodleIcalUrl}
+              onChange={(e) => setMoodleIcalUrl(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || !moodleIcalUrl.trim()}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy === "moodle_ical" ? "animate-spin" : ""}`} />
+              {busy === "moodle_ical" ? "Tuodaan..." : "Tuo määräajat"}
+            </button>
+          </form>
+        </section>
+
+        {/* 3. Peppi Transcript */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <FileText className="h-5 w-5 text-emerald-600" />
+                3. Peppi (Suoritusote)
+              </div>
+              <a
+                href="https://peppi.haaga-helia.fi/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+              >
+                Avaa <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <p className="text-xs text-slate-600">
+              Vie tai kopioi suoritusotteesi CSV-, TSV- tai tekstimuodossa. HETU ja osoitetiedot
+              poistetaan automaattisesti ennen tallennusta.
+            </p>
+          </div>
+
+          <form onSubmit={submitPeppi} className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+            <textarea
+              rows={2}
+              placeholder="Liitä Peppi-suoritusote..."
+              value={peppiText}
+              onChange={(e) => setPeppiText(e.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <input
+                type="file"
+                accept=".csv,.tsv,.txt"
+                onChange={handlePeppiFile}
+                className="text-[11px] text-slate-600 max-w-[140px]"
+              />
+              <button
+                type="submit"
+                disabled={busy !== null || !peppiText.trim()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${busy === "peppi" ? "animate-spin" : ""}`} />
+                {busy === "peppi" ? "Tuodaan..." : "Tuo suoritukset"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      {/* Public Haaga-Helia Catalog Links */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <h2 className="text-sm font-semibold text-slate-900">
+          Julkiset opintokatalogit ja järjestelmät
+        </h2>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+          <a
+            href="https://opinto-opas.haaga-helia.fi/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+          >
+            <div>
+              <div className="font-semibold text-slate-800">Haaga-Helia Opinto-opas</div>
+              <div className="text-slate-500">Tutkintorakenteet ja kurssikuvaukset</div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+          </a>
+          <a
+            href="https://opin.fi/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+          >
+            <div>
+              <div className="font-semibold text-slate-800">Opin.fi / Ripa</div>
+              <div className="text-slate-500">Ristiinopiskelu ja avoin tarjonta</div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+          </a>
+          <a
+            href="https://wihi.haaga-helia.fi/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+          >
+            <div>
+              <div className="font-semibold text-slate-800">Wihi</div>
+              <div className="text-slate-500">Opinnäytetyön ohjaus ja vaiheet</div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+          </a>
+        </div>
+      </section>
+    </div>
+  );
+}

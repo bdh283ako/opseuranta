@@ -134,15 +134,23 @@ export function IntegrationsClient({
             Modulaarinen arkkitehtuuri: paikallinen kanta toimii lähteenä ja liittimet tuovat datan turvallisesti.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => triggerSync("excel_import")}
-          disabled={runningId !== null}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${runningId === "excel_import" ? "animate-spin" : ""}`} />
-          {runningId === "excel_import" ? "Tuodaan..." : "Aja RAW Excel -tuonti"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/aloitus"
+            className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100"
+          >
+            Ohjattu Haaga-Helia-kytkentä
+          </Link>
+          <button
+            type="button"
+            onClick={() => triggerSync("excel_import")}
+            disabled={runningId !== null}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${runningId === "excel_import" ? "animate-spin" : ""}`} />
+            {runningId === "excel_import" ? "Tuodaan..." : "Aja RAW Excel -tuonti"}
+          </button>
+        </div>
       </div>
 
       {msg && (

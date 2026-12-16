@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -126,6 +127,28 @@ export function DashboardClient({
           <span>Valmiusaste {completionPct} % ({paceForecast.completedHopsCredits} / {degreeTargetCredits} op)</span>
         </div>
       </div>
+
+      {paceForecast.completedHopsCredits === 0 && paceForecast.totalStudyHours === 0 && (
+        <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-indigo-950">
+                Tervetuloa Opseurantaan! Aloita kytkemällä Haaga-Helian datalähteet
+              </h2>
+              <p className="mt-1 text-xs text-indigo-900">
+                Tietokanta on vielä tyhjä. Voit tuoda Lukkarikoneen lukujärjestyksen, Moodlen
+                määräajat tai Peppi-suoritusotteen turvallisesti ilman salasanojen tallennusta.
+              </p>
+            </div>
+            <Link
+              href="/aloitus"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+            >
+              Avaa ohjattu kytkentä (/aloitus)
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

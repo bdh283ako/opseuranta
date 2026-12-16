@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Clock,
@@ -9,9 +9,11 @@ import {
   HeartHandshake,
   Database,
   GitCompareArrows,
+  Compass,
   Lock,
   Unlock,
   GraduationCap,
+  LogOut,
 } from "lucide-react";
 import { usePrivacy } from "./PrivacyContext";
 
@@ -21,12 +23,24 @@ const NAV_ITEMS = [
   { href: "/kurssit", label: "Kurssit & HOPS", icon: BookOpen },
   { href: "/hyvinvointi", label: "Hyvinvointi", icon: HeartHandshake },
   { href: "/comparethetruth", label: "Vertailu", icon: GitCompareArrows },
+  { href: "/aloitus", label: "Kytke lähteet", icon: Compass },
   { href: "/integraatiot", label: "Tietolähteet", icon: Database },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { isWellbeingUnlocked, toggleWellbeing } = usePrivacy();
+
+  if (pathname === "/login") {
+    return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>;
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -68,28 +82,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleWellbeing}
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-              isWellbeingUnlocked
-                ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-            }`}
-            title="Hallitse arkaluontoisen hyvinvointidatan näkyvyyttä (GDPR)"
-          >
-            {isWellbeingUnlocked ? (
-              <>
-                <Unlock className="h-3.5 w-3.5" />
-                <span>Yksityisyystila: Avattu</span>
-              </>
-            ) : (
-              <>
-                <Lock className="h-3.5 w-3.5" />
-                <span>Yksityisyystila: Suojattu</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleWellbeing}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                isWellbeingUnlocked
+                  ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              }`}
+              title="Hallitse arkaluontoisen hyvinvointidatan näkyvyyttä (GDPR)"
+            >
+              {isWellbeingUnlocked ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>Yksityisyystila: Avattu</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Yksityisyystila: Suojattu</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              title="Kirjaudu ulos"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Ulos</span>
+            </button>
+          </div>
         </div>
 
         {/* Mobile nav */}

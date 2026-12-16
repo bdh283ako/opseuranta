@@ -6,8 +6,41 @@ import {
 } from "@/lib/connectors/ical-feed";
 import { redactSecrets } from "@/lib/privacy-guard";
 
+const PRIVATE_IP_RE =
+  /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|172\.(1[6-9]|2\d|3[01])\.)/;
+
+function assertSafeHttpsFeedUrl(raw: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw new Error("Virheellinen URL-muoto.");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error("Vain suojattu https://-osoite on sallittu.");
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === "localhost" ||
+    host === "[::1]" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    PRIVATE_IP_RE.test(host)
+  ) {
+    throw new Error("Sisäverkon tai paikalliset osoitteet eivät ole sallittuja.");
+  }
+
+  return parsed.toString();
+}
+
 export async function POST(req: Request) {
   let target: "all" | IcalFeedTarget = "all";
+  let feedUrl: string | undefined;
+
   try {
     const body = await req.json();
     if (
@@ -18,8 +51,37 @@ export async function POST(req: Request) {
     ) {
       target = body.target;
     }
-  } catch {
-    // Empty body defaults to "all"
+    if (typeof body?.feedUrl === "string" && body.feedUrl.trim().length > 0) {
+      feedUrl = assertSafeHttpsFeedUrl(body.feedUrl);
+    }
+  } catch (err) {
+    if (err instanceof Error && !err.message.includes("JSON")) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    // Empty body defaults to env-based "all"
+  }
+
+  if (feedUrl) {
+    try {
+      const effectiveTarget: IcalFeedTarget = target === "all" ? "generic" : target;
+      const result = await syncIcalFeed({ target: effectiveTarget, feedUrl });
+      return NextResponse.json(
+        { ok: true, result },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error: redactSecrets(
+            err instanceof Error ? err.message : "iCal-synkronointi epäonnistui."
+          ),
+        },
+        { status: 500, headers: { "Cache-Control": "no-store" } }
+      );
+    }
   }
 
   const hasAny =
@@ -31,9 +93,9 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          "Yhtään iCal-syötettä ei ole asetettu. Lisää LUKKARIKONE_ICAL_URL, MOODLE_ICAL_URL tai ICAL_FEED_URL .env.local-tiedostoon ja käynnistä palvelin uudelleen.",
+          "Yhtään iCal-syötettä ei ole asetettu. Syötä HTTPS-kalenterilinkki lomakkeella tai lisää LUKKARIKONE_ICAL_URL / MOODLE_ICAL_URL ympäristömuuttujiin.",
       },
-      { status: 400 }
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 
@@ -42,7 +104,10 @@ export async function POST(req: Request) {
       target === "all"
         ? await syncAllConfiguredIcalFeeds()
         : await syncIcalFeed({ target });
-    return NextResponse.json({ ok: true, result });
+    return NextResponse.json(
+      { ok: true, result },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
       {
@@ -50,7 +115,7 @@ export async function POST(req: Request) {
           err instanceof Error ? err.message : "iCal-synkronointi epäonnistui."
         ),
       },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }
