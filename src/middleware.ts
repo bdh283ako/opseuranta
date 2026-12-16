@@ -4,9 +4,43 @@ import {
   isAnyAuthConfigured,
   verifySessionToken,
 } from "@/lib/auth/session";
+import {
+  HUMAN_COOKIE_NAME,
+  isTurnstileConfigured,
+  verifyHumanToken,
+} from "@/lib/auth/turnstile";
+
+const TURNSTILE_PUBLIC_PATHS = new Set([
+  "/login",
+  "/api/turnstile/verify",
+  "/api/auth/google/callback",
+  "/api/auth/entra/callback",
+  "/api/auth/logout",
+]);
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (isTurnstileConfigured() && !TURNSTILE_PUBLIC_PATHS.has(pathname)) {
+    const humanCookie = req.cookies.get(HUMAN_COOKIE_NAME)?.value;
+    const isHuman = humanCookie ? await verifyHumanToken(humanCookie) : false;
+
+    if (!isHuman) {
+      if (
+        pathname.startsWith("/api/") &&
+        pathname !== "/api/auth/google" &&
+        pathname !== "/api/auth/entra"
+      ) {
+        return NextResponse.json(
+          { error: "Inhimillinen vahvistus (Turnstile) vaaditaan." },
+          { status: 403 }
+        );
+      }
+      return NextResponse.redirect(
+        new URL("/login?error=turnstile_required", req.url)
+      );
+    }
+  }
 
   if (pathname === "/login" || pathname.startsWith("/api/auth/")) {
     return NextResponse.next();

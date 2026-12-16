@@ -1,9 +1,15 @@
+import { cookies } from "next/headers";
 import { GraduationCap, ShieldCheck, AlertCircle } from "lucide-react";
 import {
   isEntraAuthConfigured,
   isGoogleAuthConfigured,
 } from "@/lib/auth/session";
-import { PasskeyLoginButton } from "@/components/PasskeyLoginButton";
+import {
+  HUMAN_COOKIE_NAME,
+  getTurnstileSiteKey,
+  verifyHumanToken,
+} from "@/lib/auth/turnstile";
+import { LoginGateClient } from "@/components/LoginGateClient";
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden:
@@ -12,6 +18,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Kirjautumisen ympäristömuuttujat (GOOGLE_CLIENT_ID / ENTRA_CLIENT_ID, AUTH_SECRET, AUTH_ALLOWED_EMAILS) puuttuvat palvelimelta.",
   oauth_failed:
     "Kirjautuminen epäonnistui tai istunto vanheni. Yritä uudelleen.",
+  turnstile_required:
+    "Vahvista ensin ihmisyys (Cloudflare Turnstile) ennen palveluun jatkamista.",
 };
 
 export const dynamic = "force-dynamic";
@@ -28,6 +36,13 @@ export default async function LoginPage({
   const googleReady = isGoogleAuthConfigured();
   const entraReady = isEntraAuthConfigured();
   const showBoth = !googleReady && !entraReady;
+
+  const siteKey = getTurnstileSiteKey();
+  const cookieStore = await cookies();
+  const humanCookie = cookieStore.get(HUMAN_COOKIE_NAME)?.value;
+  const initialVerified = humanCookie
+    ? await verifyHumanToken(humanCookie)
+    : false;
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4">
@@ -49,25 +64,22 @@ export default async function LoginPage({
           </div>
         )}
 
-        <div className="space-y-3">
-          <PasskeyLoginButton />
-          {(googleReady || showBoth) && (
-            <a
-              href="/api/auth/google"
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
-            >
-              Kirjaudu Google-tilillä
-            </a>
-          )}
-          {(entraReady || showBoth) && (
-            <a
-              href="/api/auth/entra"
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors"
-            >
-              Kirjaudu Microsoft / Entra ID -tilillä
-            </a>
-          )}
+        <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600 space-y-1">
+          <p className="font-medium text-slate-800">Alustava tutustuminen</p>
+          <p>
+            Opseuranta kokoaa Haaga-Helian opintodatan (Peppi, Moodle, Lukkarikone)
+            yhteen näkymään. Hyvinvointitiedot pysyvät eristetyssä{" "}
+            <code>wellbeing</code>-skeemassa, ja pääsy on rajattu kutsutuille testaajille.
+          </p>
         </div>
+
+        <LoginGateClient
+          siteKey={siteKey}
+          initialVerified={initialVerified}
+          googleReady={googleReady}
+          entraReady={entraReady}
+          showBoth={showBoth}
+        />
 
         <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600">
           <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
