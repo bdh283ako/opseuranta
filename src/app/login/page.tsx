@@ -7,7 +7,7 @@ import { PasskeyLoginButton } from "@/components/PasskeyLoginButton";
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden:
-    "Tällä tilillä ei ole pääsyoikeutta. Tarkista AUTH_ALLOWED_EMAILS-asetus.",
+    "Tällä tilillä ei ole vielä pääsyoikeutta. Pyydä testauspääsy ylläpitäjältä (AUTH_ALLOWED_EMAILS).",
   not_configured:
     "Kirjautumisen ympäristömuuttujat (GOOGLE_CLIENT_ID / ENTRA_CLIENT_ID, AUTH_SECRET, AUTH_ALLOWED_EMAILS) puuttuvat palvelimelta.",
   oauth_failed:

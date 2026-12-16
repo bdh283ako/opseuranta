@@ -290,3 +290,29 @@ export const passkeyChallenges = pgTable("passkey_challenges", {
   userEmail: text("user_email"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+// ============================================================================
+// 7. VARMISTETUT MODEROIJAT JA OTSIKKOTASON ESKALOINTI (public schema)
+// ============================================================================
+
+export const verifiedModerators = pgTable("verified_moderators", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  displayName: text("display_name").notNull(),
+  email: text("email").notNull().unique(),
+  role: text("role").notNull(), // esim. 'Opinto-ohjaaja', 'Opinnäytetyöohjaaja', 'Tukihenkilö'
+  specialties: jsonb("specialties").$type<string[]>().notNull().default([]),
+  isActive: boolean("is_active").notNull().default(true),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const moderationTopics = pgTable("moderation_topics", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull(), // 'HOPS' | 'Opinnäytetyö' | 'Ristiinopiskelu' | 'Aikataulu' | 'Tuki / Jaksaminen'
+  summary: text("summary"),
+  status: text("status").notNull().default("open"), // 'open' | 'assigned' | 'resolved'
+  moderatorId: uuid("moderator_id").references(() => verifiedModerators.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

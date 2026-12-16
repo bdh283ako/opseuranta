@@ -10,6 +10,7 @@ import {
   Database,
   GitCompareArrows,
   Compass,
+  MessageCircle,
   Lock,
   Unlock,
   GraduationCap,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/hyvinvointi", label: "Hyvinvointi", icon: HeartHandshake },
   { href: "/comparethetruth", label: "Vertailu", icon: GitCompareArrows },
   { href: "/aloitus", label: "Kytke lähteet", icon: Compass },
+  { href: "/apuri", label: "Apuri", icon: MessageCircle },
   { href: "/integraatiot", label: "Tietolähteet", icon: Database },
 ];
 
