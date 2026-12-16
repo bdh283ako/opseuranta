@@ -65,7 +65,9 @@ npm run db:branch:drop -- test_branch
 
 ## Tietosuojaperiaatteet
 
-- `RAW/`, `.env*` (paitsi `.env.example`), `.xlsx`, `.csv`, `.pdf`, `.ics` ja tietokantadumpit on rajattu pois `.gitignore`-tiedostolla.
+> **EHDOTON SÄÄNTÖ:** GitHubiin ei saa koskaan viedä henkilökohtaista **kirjausdataa** (opiskelutunnit, arvosanat, suoritukset, mieliala-/hyvinvointimerkinnät) eikä edes **esitysdataa** (`.pptx`/`.odp`/`.pdf`-esitykset, kaaviokuvat tai niistä poimitut henkilökohtaiset luvut).
+
+- `RAW/`, `.env*` (paitsi `.env.example`), `.xlsx`, `.pptx`, `.odp`, `.csv`, `.pdf`, `.ics` ja tietokantadumpit on rajattu pois `.gitignore`-tiedostolla.
 - `wellbeing`-skeema on eristetty `public`-opintotauluista, eikä yksikään ulkoinen liitin (`touchesWellbeingSchema: false`) tai `/comparethetruth`-näkymä lue tai kirjoita sinne.
 - `src/lib/privacy-guard.ts` poistaa henkilötunnukset (HETU), opiskelijanumerot, osoitteet, sähköpostit, osallistujalistat ja vapaat palautteet ennen tallennusta ja lokitusta.
 

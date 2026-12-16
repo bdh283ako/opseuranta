@@ -1,0 +1,10 @@
+---
+trigger: always_on
+---
+
+# Ehdoton tietosuoja- ja GitHub-julkaisusääntö
+
+1. **Ei koskaan kirjausdataa GitHubiin:** Älä koskaan commitoi tai pushaa henkilökohtaista opiskelu-, tunti-, arvosana-, kurssi- tai hyvinvointi-/mielialadataa (`RAW/`, `.xlsx`, `.csv`, tietokantadumpit, kuvakaappaukset tai kovakoodatut esimerkit oikeasta datasta).
+2. **Ei koskaan esitysdataa GitHubiin:** Älä koskaan commitoi tai pushaa `.pptx`-, `.odp`- tai `.pdf`-esityksiä, niistä purettuja dioja/kaavioita tai niissä esiintyviä henkilökohtaisia lukuja.
+3. **Ei koskaan salaisuuksia tai PII-tietoja:** `.env*` (paitsi `.env.example`), iCal-URL-osoitteet, Moodle-tokenit, HETU:t, opiskelijanumerot ja henkilönimet pysyvät aina pois versionhallinnasta ja lokeista.
+4. **Skeemaeristys:** Ulkoiset liittimet ja `/comparethetruth` eivät koskaan lue tai kirjoita `wellbeing`-skeemaan (`touchesWellbeingSchema: false`).

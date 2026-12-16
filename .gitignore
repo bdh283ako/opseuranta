@@ -1,3 +1,7 @@
+# EHDOTON SÄÄNTÖ: Älä koskaan commitoi tai pushaa GitHubiin henkilökohtaista
+# kirjausdataa (opiskelutunnit, arvosanat, hyvinvointimerkinnät) tai
+# esitysdataa (.pptx, .odp, .pdf, kaaviokuvat tai henkilökohtaiset luvut).
+#
 # dependencies
 /node_modules
 /.pnp
@@ -29,6 +33,7 @@ yarn-error.log*
 *.xlsx
 *.xls
 *.pptx
+*.odp
 *.csv
 *.tsv
 *.pdf

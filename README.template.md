@@ -4,6 +4,8 @@ Avoimen lähdekoodin opintojen seuranta-, ajankäyttö- ja ennustesovellus (<INS
 
 > **Arkkitehtuuriperiaate:** Data pysyy standardissa PostgreSQL-kannassa (`public` + eristetty `wellbeing`-skeema), ja sovellus sekä liittimet ovat täysin portattavissa paikallisesta Dockerista EU-pilveen.
 
+> **EHDOTON SÄÄNTÖ:** GitHubiin ei saa koskaan viedä henkilökohtaista **kirjausdataa** (opiskelutunnit, arvosanat, hyvinvointimerkinnät) eikä **esitysdataa** (`.pptx`/`.odp`/`.pdf`-esitykset tai henkilökohtaiset luvut).
+
 ## Ominaisuudet
 
 - **Tilannekuva (`/`):** HOPS-edistyminen, arvosanakeskiarvo ja oman tahdin ennuste vs. virallinen mitoitus (`27 h/op`).
