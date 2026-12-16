@@ -16,6 +16,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { usePrivacy } from "./PrivacyContext";
+import { MissingSourcesAlert } from "./MissingSourcesAlert";
 
 const NAV_ITEMS = [
   { href: "/", label: "Tilannekuva", icon: LayoutDashboard },
@@ -140,6 +141,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </header>
+
+      <MissingSourcesAlert />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {children}
