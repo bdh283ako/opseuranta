@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import {
   generateRegistrationOptions,
-  type AuthenticatorTransportFuture,
+  type AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import { db, passkeyChallenges, passkeyCredentials } from "@/db";
 import {
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     attestationType: "none",
     excludeCredentials: existing.map((c) => ({
       id: c.id,
-      transports: c.transports as AuthenticatorTransportFuture[],
+      transports: c.transports as AuthenticatorTransport[],
     })),
     authenticatorSelection: {
       residentKey: "preferred",

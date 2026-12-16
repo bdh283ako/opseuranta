@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   generateAuthenticationOptions,
-  type AuthenticatorTransportFuture,
+  type AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import { db, passkeyChallenges, passkeyCredentials } from "@/db";
 import { getWebAuthnConfig } from "@/lib/auth/webauthn";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     userVerification: "preferred",
     allowCredentials: creds.map((c) => ({
       id: c.id,
-      transports: c.transports as AuthenticatorTransportFuture[],
+      transports: c.transports as AuthenticatorTransport[],
     })),
   });
 

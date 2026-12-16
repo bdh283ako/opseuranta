@@ -3,7 +3,7 @@ import { and, eq, gt } from "drizzle-orm";
 import {
   verifyAuthenticationResponse,
   type AuthenticationResponseJSON,
-  type AuthenticatorTransportFuture,
+  type AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import {
   db,
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
         id: cred.id,
         publicKey: new Uint8Array(Buffer.from(cred.publicKey, "base64url")),
         counter: cred.counter,
-        transports: cred.transports as AuthenticatorTransportFuture[],
+        transports: cred.transports as AuthenticatorTransport[],
       },
     });
 

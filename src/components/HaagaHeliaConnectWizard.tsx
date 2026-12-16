@@ -117,11 +117,19 @@ export function HaagaHeliaConnectWizard({
           </h1>
           <p className="text-sm text-slate-500">
             Ohjattu käyttöönotto julkisille ja opiskelijakohtaisille syötteille ilman salasanan tallennusta.
+            Kaikki kolme lähdettä ovat valinnaisia — riittää, että kytket aluksi vaikka vain yhden.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={sourceStatus.totalCoursesCount > 0 ? "/" : "/?skipOnboarding=1"}
+            href={
+              sourceStatus.totalCoursesCount > 0 ||
+              sourceStatus.lukkarikoneEventsCount > 0 ||
+              sourceStatus.moodleEventsCount > 0 ||
+              sourceStatus.peppiCoursesCount > 0
+                ? "/"
+                : "/?skipOnboarding=1"
+            }
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
           >
             Siirry tilannekuvaan <ArrowRight className="h-3.5 w-3.5" />
@@ -318,12 +326,12 @@ export function HaagaHeliaConnectWizard({
             </div>
             <div className="flex justify-end">
               <a
-                href="https://peppi.haaga-helia.fi/"
+                href="https://mynet.haaga-helia.fi/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
               >
-                Avaa Peppi <ExternalLink className="h-3 w-3" />
+                Avaa Peppi (MyNet) <ExternalLink className="h-3 w-3" />
               </a>
             </div>
             <p className="text-xs text-slate-600">
