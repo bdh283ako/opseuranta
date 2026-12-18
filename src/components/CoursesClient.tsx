@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Filter } from "lucide-react";
+import { Plus, Search, Filter, Lock, Scale } from "lucide-react";
 
 interface CourseItem {
   id: string;
@@ -102,29 +103,6 @@ export function CoursesClient({
 
   const totalFilteredCredits = filtered.reduce((sum, c) => sum + Number(c.credits), 0);
 
-  async function handleStatusChange(courseId: string, nextStatus: string) {
-    await fetch("/api/courses", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: courseId, status: nextStatus }),
-    });
-    router.refresh();
-  }
-
-  async function handleGradeChange(courseId: string, val: string) {
-    const num = /^[1-5]$/.test(val) ? Number(val) : null;
-    await fetch("/api/courses", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: courseId,
-        gradeNumeric: num,
-        gradeLabel: val || null,
-      }),
-    });
-    router.refresh();
-  }
-
   async function handleCreateCourse(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -170,6 +148,20 @@ export function CoursesClient({
           <Plus className="h-4 w-4" />
           Lisää kurssi
         </button>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 sm:flex-row sm:items-center sm:justify-between">
+        <span className="flex items-center gap-1.5">
+          <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          Viralliset tilat ja arvosanat tulevat tietolähteistä (read-only).
+        </span>
+        <Link
+          href="/suunnittelu"
+          className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 hover:text-indigo-800"
+        >
+          <Scale className="h-3.5 w-3.5" />
+          Haluatko mallintaa uusintatenttiä tai kurssivalintoja? → Avaa Skenaariot
+        </Link>
       </div>
 
       {showAdd && (
@@ -359,34 +351,17 @@ export function CoursesClient({
                     {Number(c.credits)}
                   </td>
                   <td className="px-4 py-2.5">
-                    <select
-                      value={c.status}
-                      onChange={(e) => handleStatusChange(c.id, e.target.value)}
-                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                         STATUS_COLORS[c.status] ?? "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {Object.entries(STATUS_LABELS).map(([k, lbl]) => (
-                        <option key={k} value={k}>
-                          {lbl}
-                        </option>
-                      ))}
-                    </select>
+                      <Lock className="h-3 w-3 opacity-60" />
+                      {STATUS_LABELS[c.status] ?? c.status}
+                    </span>
                   </td>
-                  <td className="px-4 py-2.5">
-                    <select
-                      value={c.gradeLabel ?? ""}
-                      onChange={(e) => handleGradeChange(c.id, e.target.value)}
-                      className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
-                    >
-                      <option value="">–</option>
-                      <option value="5">5</option>
-                      <option value="4">4</option>
-                      <option value="3">3</option>
-                      <option value="2">2</option>
-                      <option value="1">1</option>
-                      <option value="H">H</option>
-                    </select>
+                  <td className="px-4 py-2.5 text-xs font-semibold text-slate-800">
+                    {c.gradeLabel ?? (c.gradeNumeric !== null ? String(c.gradeNumeric) : "–")}
                   </td>
                 </tr>
               ))}

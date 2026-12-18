@@ -26,6 +26,8 @@ export default async function StudyPlannerPage() {
       status: courses.status,
       moduleName: degreeModules.name,
       externalSource: courses.externalSource,
+      gradeNumeric: courses.gradeNumeric,
+      gradeLabel: courses.gradeLabel,
       rawMetadata: courses.rawMetadata,
     })
     .from(courses)
@@ -70,6 +72,8 @@ export default async function StudyPlannerPage() {
       externalSource: c.externalSource,
       archivedByPeppi,
       trackOverride,
+      gradeNumeric: c.gradeNumeric,
+      gradeLabel: c.gradeLabel,
     };
   });
 

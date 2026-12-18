@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Tilannekuva", icon: LayoutDashboard },
   { href: "/ajankaytto", label: "Ajankäyttö", icon: Clock },
   { href: "/kurssit", label: "Kurssit & HOPS", icon: BookOpen },
-  { href: "/suunnittelu", label: "Suunnittelu", icon: Scale },
+  { href: "/suunnittelu", label: "Skenaariot", icon: Scale },
   { href: "/hyvinvointi", label: "Hyvinvointi", icon: HeartHandshake },
   { href: "/comparethetruth", label: "Vertailu", icon: GitCompareArrows },
   { href: "/aloitus", label: "Kytke lähteet", icon: Compass },

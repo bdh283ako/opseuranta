@@ -30,19 +30,6 @@ const createCourseSchema = z.object({
 
 const patchCourseSchema = z.object({
   id: z.string().uuid(),
-  status: z
-    .enum([
-      "planned",
-      "enrolled",
-      "in_progress",
-      "awaiting_grade",
-      "completed",
-      "dropped",
-      "backlog",
-    ])
-    .optional(),
-  gradeNumeric: z.number().int().min(1).max(5).nullable().optional(),
-  gradeLabel: z.string().nullable().optional(),
   enrollmentStatus: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
 });
@@ -121,16 +108,6 @@ export async function PATCH(req: Request) {
     const [updated] = await db
       .update(courses)
       .set({
-        status: parsed.status,
-        gradeNumeric: parsed.gradeNumeric,
-        gradeLabel:
-          parsed.gradeLabel !== undefined
-            ? parsed.gradeLabel
-            : parsed.gradeNumeric !== undefined
-            ? parsed.gradeNumeric !== null
-              ? String(parsed.gradeNumeric)
-              : null
-            : undefined,
         enrollmentStatus: parsed.enrollmentStatus,
         notes: parsed.notes,
         updatedAt: new Date(),

@@ -10,6 +10,8 @@ export interface TrackCourseInput {
   externalSource: string | null;
   archivedByPeppi?: boolean;
   trackOverride?: StudyTrack | null;
+  gradeNumeric?: number | null;
+  gradeLabel?: string | null;
 }
 
 export interface ClassifiedCourse extends TrackCourseInput {
