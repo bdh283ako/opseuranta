@@ -1,14 +1,56 @@
 import { NextResponse } from "next/server";
-import { importRawExcel } from "@/lib/importers/excel-raw-importer";
+import {
+  getRawImportOverwriteSummary,
+  importRawExcelFromBuffer,
+} from "@/lib/importers/excel-raw-importer";
 
-export async function POST() {
+const MAX_EXCEL_BYTES = 15 * 1024 * 1024; // 15 MB
+
+export async function POST(req: Request) {
   try {
-    const result = await importRawExcel();
-    return NextResponse.json({ ok: true, result });
+    const contentType = req.headers.get("content-type") ?? "";
+    if (!contentType.includes("multipart/form-data")) {
+      return NextResponse.json(
+        { error: "Valitse .xlsx-tiedosto RAW Excel -tuontia varten." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const formData = await req.formData();
+    const rawMode = formData.get("mode");
+    const mode = rawMode === "preview" ? "preview" : "apply";
+
+    const file = formData.get("file");
+    if (
+      !(file instanceof File) ||
+      !file.name.toLowerCase().endsWith(".xlsx") ||
+      file.size === 0 ||
+      file.size > MAX_EXCEL_BYTES
+    ) {
+      return NextResponse.json(
+        { error: "Valitse .xlsx-tiedosto RAW Excel -tuontia varten (enintään 15 Mt)." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    if (mode === "preview") {
+      const preview = await getRawImportOverwriteSummary();
+      return NextResponse.json(
+        { ok: true, preview },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await importRawExcelFromBuffer(bytes);
+    return NextResponse.json(
+      { ok: true, result },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Tuonti epäonnistui" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

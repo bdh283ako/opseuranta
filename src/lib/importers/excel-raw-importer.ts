@@ -185,8 +185,49 @@ function resolveRawExcelPath(): string {
   throw new Error("RAW/-kansiosta ei löytynyt .xlsx-tiedostoa (aseta tarvittaessa RAW_EXCEL_PATH).");
 }
 
+export async function getRawImportOverwriteSummary(): Promise<{
+  coursesCount: number;
+  sessionsCount: number;
+  assessmentsCount: number;
+  hasExistingData: boolean;
+}> {
+  const [cRows, sRows, aRows] = await Promise.all([
+    db.select({ id: courses.id }).from(courses),
+    db.select({ id: studySessions.id }).from(studySessions),
+    db.select({ id: courseAssessments.id }).from(courseAssessments),
+  ]);
+  const coursesCount = cRows.length;
+  const sessionsCount = sRows.length;
+  const assessmentsCount = aRows.length;
+  return {
+    coursesCount,
+    sessionsCount,
+    assessmentsCount,
+    hasExistingData:
+      coursesCount > 0 || sessionsCount > 0 || assessmentsCount > 0,
+  };
+}
+
+export async function importRawExcelFromBuffer(
+  data: Uint8Array | Buffer
+): Promise<RawImportResult> {
+  const workbook = new ExcelJS.Workbook();
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  await workbook.xlsx.load(buf as unknown as ExcelJS.Buffer);
+  return runWorkbookImport(workbook, "uploaded.xlsx");
+}
+
 export async function importRawExcel(
   filePath = resolveRawExcelPath()
+): Promise<RawImportResult> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+  return runWorkbookImport(workbook, path.basename(filePath));
+}
+
+async function runWorkbookImport(
+  workbook: ExcelJS.Workbook,
+  fileLabel: string
 ): Promise<RawImportResult> {
   // Ensure wellbeing schema exists
   await pool.query("CREATE SCHEMA IF NOT EXISTS wellbeing;");
@@ -197,13 +238,11 @@ export async function importRawExcel(
       sourceSystem: "excel_initial",
       status: "running",
       recordsImported: 0,
-      summary: { file: path.basename(filePath) },
+      summary: { file: fileLabel },
     })
     .returning();
 
   try {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(filePath);
 
     // Clear existing imported data for clean idempotent re-import
     await db.delete(moodEntries);

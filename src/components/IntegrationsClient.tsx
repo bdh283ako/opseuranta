@@ -52,7 +52,83 @@ export function IntegrationsClient({
     text: string;
     preview: SourceImportPreview;
   } | null>(null);
+  const [rawExcelFile, setRawExcelFile] = useState<File | null>(null);
+  const [rawExcelInputKey, setRawExcelInputKey] = useState(0);
+  const [pendingRawOverwrite, setPendingRawOverwrite] = useState<{
+    file: File;
+    coursesCount: number;
+    sessionsCount: number;
+    assessmentsCount: number;
+  } | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  async function applyRawExcelImport(file: File) {
+    setRunningId("excel_import");
+    setMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", "apply");
+      const res = await fetch("/api/import/raw", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "RAW Excel -tuonti epäonnistui." });
+        return;
+      }
+      setRawExcelFile(null);
+      setRawExcelInputKey((k) => k + 1);
+      setPendingRawOverwrite(null);
+      setMsg({
+        type: "ok",
+        text: `RAW Excel -tuonti onnistui: ${data.result?.counts?.courses ?? 0} kurssia, ${data.result?.counts?.studySessions ?? 0} sessiota.`,
+      });
+      router.refresh();
+    } catch {
+      setMsg({ type: "err", text: "Yhteysvirhe RAW Excel -tuonnissa." });
+    } finally {
+      setRunningId(null);
+    }
+  }
+
+  async function handleRawExcelSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rawExcelFile) return;
+    setRunningId("excel_import");
+    setMsg(null);
+    setPendingRawOverwrite(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", rawExcelFile);
+      formData.append("mode", "preview");
+      const res = await fetch("/api/import/raw", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "RAW Excel -esikatselu epäonnistui." });
+        setRunningId(null);
+        return;
+      }
+      if (data.preview?.hasExistingData) {
+        setPendingRawOverwrite({
+          file: rawExcelFile,
+          coursesCount: data.preview.coursesCount ?? 0,
+          sessionsCount: data.preview.sessionsCount ?? 0,
+          assessmentsCount: data.preview.assessmentsCount ?? 0,
+        });
+        setRunningId(null);
+        return;
+      }
+      await applyRawExcelImport(rawExcelFile);
+    } catch {
+      setMsg({ type: "err", text: "Yhteysvirhe RAW Excel -tuonnissa." });
+      setRunningId(null);
+    }
+  }
 
   async function triggerSync(connectorId: string) {
     setRunningId(connectorId);
@@ -435,6 +511,61 @@ export function IntegrationsClient({
                     </button>
                   </div>
                 </form>
+                </div>
+              )}
+
+              {c.id === "excel_import" && (
+                <div className="mt-4 border-t border-slate-100 pt-3 space-y-3">
+                  {pendingRawOverwrite && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
+                        <p>
+                          <strong>Varoitus:</strong> RAW Excel -tuonti tyhjentää ja korvaa kannan
+                          nykyiset kurssit ({pendingRawOverwrite.coursesCount}), sessiot (
+                          {pendingRawOverwrite.sessionsCount}) ja tapahtumat (
+                          {pendingRawOverwrite.assessmentsCount}). Haluatko jatkaa?
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void applyRawExcelImport(pendingRawOverwrite.file)}
+                          disabled={runningId === "excel_import"}
+                          className="rounded-md bg-amber-700 px-3 py-1 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+                        >
+                          Vahvista ja korvaa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingRawOverwrite(null)}
+                          disabled={runningId === "excel_import"}
+                          className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Peruuta
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <form onSubmit={handleRawExcelSubmit} className="flex flex-wrap items-center justify-between gap-2">
+                    <input
+                      key={rawExcelInputKey}
+                      type="file"
+                      accept=".xlsx"
+                      onChange={(e) => setRawExcelFile(e.target.files?.[0] ?? null)}
+                      className="text-[11px] text-slate-600"
+                    />
+                    <button
+                      type="submit"
+                      disabled={runningId !== null || !rawExcelFile}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${runningId === "excel_import" ? "animate-spin" : ""}`}
+                      />
+                      {runningId === "excel_import" ? "Tuodaan..." : "Tuo valittu Excel (.xlsx)"}
+                    </button>
+                  </form>
                 </div>
               )}
 
