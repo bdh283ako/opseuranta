@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -52,8 +52,7 @@ export function IntegrationsClient({
     text: string;
     preview: SourceImportPreview;
   } | null>(null);
-  const [rawExcelFile, setRawExcelFile] = useState<File | null>(null);
-  const [rawExcelInputKey, setRawExcelInputKey] = useState(0);
+  const rawExcelInputRef = useRef<HTMLInputElement>(null);
   const [pendingRawOverwrite, setPendingRawOverwrite] = useState<{
     file: File;
     coursesCount: number;
@@ -78,8 +77,6 @@ export function IntegrationsClient({
         setMsg({ type: "err", text: data.error ?? "RAW Excel -tuonti epäonnistui." });
         return;
       }
-      setRawExcelFile(null);
-      setRawExcelInputKey((k) => k + 1);
       setPendingRawOverwrite(null);
       setMsg({
         type: "ok",
@@ -93,15 +90,16 @@ export function IntegrationsClient({
     }
   }
 
-  async function handleRawExcelSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!rawExcelFile) return;
+  async function handleRawExcelPicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
     setRunningId("excel_import");
     setMsg(null);
     setPendingRawOverwrite(null);
     try {
       const formData = new FormData();
-      formData.append("file", rawExcelFile);
+      formData.append("file", file);
       formData.append("mode", "preview");
       const res = await fetch("/api/import/raw", {
         method: "POST",
@@ -115,7 +113,7 @@ export function IntegrationsClient({
       }
       if (data.preview?.hasExistingData) {
         setPendingRawOverwrite({
-          file: rawExcelFile,
+          file,
           coursesCount: data.preview.coursesCount ?? 0,
           sessionsCount: data.preview.sessionsCount ?? 0,
           assessmentsCount: data.preview.assessmentsCount ?? 0,
@@ -123,7 +121,7 @@ export function IntegrationsClient({
         setRunningId(null);
         return;
       }
-      await applyRawExcelImport(rawExcelFile);
+      await applyRawExcelImport(file);
     } catch {
       setMsg({ type: "err", text: "Yhteysvirhe RAW Excel -tuonnissa." });
       setRunningId(null);
@@ -228,15 +226,6 @@ export function IntegrationsClient({
           >
             Ohjattu Haaga-Helia-kytkentä
           </Link>
-          <button
-            type="button"
-            onClick={() => triggerSync("excel_import")}
-            disabled={runningId !== null}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4 ${runningId === "excel_import" ? "animate-spin" : ""}`} />
-            {runningId === "excel_import" ? "Tuodaan..." : "Aja RAW Excel -tuonti"}
-          </button>
         </div>
       </div>
 
@@ -547,17 +536,18 @@ export function IntegrationsClient({
                       </div>
                     </div>
                   )}
-                  <form onSubmit={handleRawExcelSubmit} className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
                     <input
-                      key={rawExcelInputKey}
+                      ref={rawExcelInputRef}
                       type="file"
                       accept=".xlsx"
-                      onChange={(e) => setRawExcelFile(e.target.files?.[0] ?? null)}
-                      className="text-[11px] text-slate-600"
+                      onChange={handleRawExcelPicked}
+                      className="hidden"
                     />
                     <button
-                      type="submit"
-                      disabled={runningId !== null || !rawExcelFile}
+                      type="button"
+                      onClick={() => rawExcelInputRef.current?.click()}
+                      disabled={runningId !== null}
                       className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                       <RefreshCw
@@ -565,7 +555,7 @@ export function IntegrationsClient({
                       />
                       {runningId === "excel_import" ? "Tuodaan..." : "Tuo valittu Excel (.xlsx)"}
                     </button>
-                  </form>
+                  </div>
                 </div>
               )}
 
