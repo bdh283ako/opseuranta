@@ -31,8 +31,11 @@ yarn-error.log*
 # raw personal source data & exports (GDPR: mood diary, transcripts, personal notes)
 /RAW/
 *.xlsx
+*.xlsm
 *.xls
+*.ods
 *.pptx
+*.ppt
 *.odp
 *.csv
 *.tsv
