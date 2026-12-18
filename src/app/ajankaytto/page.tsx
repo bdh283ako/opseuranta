@@ -35,6 +35,8 @@ export default async function TimeTrackingPage() {
     <TimeTrackingClient
       monthlySeries={analytics.monthlySeries}
       weeklySeries={analytics.weeklySeries}
+      estimatedMonthlyWorkload={analytics.estimatedMonthlyWorkload}
+      upcomingWeeklySchedule={analytics.upcomingWeeklySchedule}
       recentSessions={recentSessions}
       courseOptions={courseOptions}
       totalStudyHours={analytics.paceForecast.totalStudyHours}

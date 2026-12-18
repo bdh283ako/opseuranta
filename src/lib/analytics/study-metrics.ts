@@ -51,6 +51,14 @@ export interface UpcomingWeekPoint {
   total: number;
 }
 
+export interface EstimatedMonthlyWorkloadPoint {
+  monthKey: string;
+  label: string;
+  credits: number;
+  estimatedHours: number;
+  courseCount: number;
+}
+
 export interface ModuleProgressItem {
   id: string;
   code: string | null;
@@ -523,6 +531,36 @@ export async function getStudyDashboardData() {
       ? Number((totalStudyHours / paceDenominatorCredits).toFixed(2))
       : 0;
   const officialHoursPerCredit = Number(goal.officialHoursPerCredit);
+
+  // 4c. Estimated monthly workload from completed courses (Peppi)
+  const estMonthMap = new Map<string, { credits: number; courseCount: number }>();
+  for (const c of allCourses) {
+    const isDone = c.status === "completed" || c.status === "awaiting_grade";
+    if (!isDone) continue;
+    const dateStr = c.gradedDate ?? c.endDate;
+    if (!dateStr || !/^\d{4}-\d{2}/.test(dateStr)) continue;
+    const mk = dateStr.slice(0, 7);
+    const entry = estMonthMap.get(mk) ?? { credits: 0, courseCount: 0 };
+    entry.credits += Number(c.credits ?? 0);
+    entry.courseCount += 1;
+    estMonthMap.set(mk, entry);
+  }
+
+  const estimatedMonthlyWorkload: EstimatedMonthlyWorkloadPoint[] = Array.from(
+    estMonthMap.entries()
+  )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, v]) => {
+      const [y, m] = monthKey.split("-");
+      const credits = Number(v.credits.toFixed(1));
+      return {
+        monthKey,
+        label: `${Number(m)}/${y.slice(2)}`,
+        credits,
+        estimatedHours: Math.round(credits * officialHoursPerCredit),
+        courseCount: v.courseCount,
+      };
+    });
   const bufferPct = Number(goal.personalBufferPct);
 
   const ownRemainingHoursBase = Math.round(remainingHopsCredits * ownHoursPerCredit);
@@ -570,6 +608,7 @@ export async function getStudyDashboardData() {
     weeklySeries,
     periodStats,
     upcomingWeeklySchedule,
+    estimatedMonthlyWorkload,
     paceForecast,
   };
 }

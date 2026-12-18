@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ResponsiveContainer,
   ComposedChart,
+  BarChart,
   Bar,
   Line,
   XAxis,
@@ -14,7 +15,12 @@ import {
   Legend,
 } from "recharts";
 import { Plus, Clock } from "lucide-react";
-import type { MonthlyTimePoint, WeeklyTimePoint } from "@/lib/analytics/study-metrics";
+import type {
+  EstimatedMonthlyWorkloadPoint,
+  MonthlyTimePoint,
+  UpcomingWeekPoint,
+  WeeklyTimePoint,
+} from "@/lib/analytics/study-metrics";
 
 interface SessionRow {
   id: string;
@@ -37,6 +43,8 @@ interface CourseOption {
 interface TimeTrackingClientProps {
   monthlySeries: MonthlyTimePoint[];
   weeklySeries: WeeklyTimePoint[];
+  estimatedMonthlyWorkload: EstimatedMonthlyWorkloadPoint[];
+  upcomingWeeklySchedule: UpcomingWeekPoint[];
   recentSessions: SessionRow[];
   courseOptions: CourseOption[];
   totalStudyHours: number;
@@ -47,6 +55,8 @@ interface TimeTrackingClientProps {
 export function TimeTrackingClient({
   monthlySeries,
   weeklySeries,
+  estimatedMonthlyWorkload,
+  upcomingWeeklySchedule,
   recentSessions,
   courseOptions,
   totalStudyHours,
@@ -158,29 +168,105 @@ export function TimeTrackingClient({
           </div>
         </div>
 
-        <div className="h-80 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={viewMode === "monthly" ? monthlySeries : weeklySeries}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-              <YAxis yAxisId="left" tick={{ fontSize: 12 }} />
-              <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Legend />
-              <Bar yAxisId="left" dataKey="hours" name="Opiskelutunnit (h)" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-              <Line
-                yAxisId="right"
-                type="monotone"
-                dataKey="medianHoursPerDay"
-                name="Mediaani h / opiskelupäivä"
-                stroke="#f59e0b"
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
+        {monthlySeries.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+            Peppi, Moodle ja Lukkarikone eivät kerro toteutuneita opiskelutunteja — ne näkyvät
+            vasta kun kirjaat sessioita alla olevalla lomakkeella. Alla näet kuitenkin Pepin
+            suorituskuorman (laskennallinen 27 h/op) ja tulevien viikkojen kalenterikuorman.
+          </div>
+        ) : (
+          <div className="h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={viewMode === "monthly" ? monthlySeries : weeklySeries}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="left" tick={{ fontSize: 12 }} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Legend />
+                <Bar yAxisId="left" dataKey="hours" name="Opiskelutunnit (h)" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="medianHoursPerDay"
+                  name="Mediaani h / opiskelupäivä"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </section>
+
+      {estimatedMonthlyWorkload.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-3">
+            <h2 className="text-base font-semibold text-slate-900">
+              Suorituskuorma kuukausittain (Peppi · laskennallinen 27 h/op)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Arvioitu työmäärä suorituspäivämäärien perusteella (ei korvaa omia tuntikirjauksia).
+            </p>
+          </div>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={estimatedMonthlyWorkload}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis yAxisId="left" tick={{ fontSize: 12 }} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Legend />
+                <Bar
+                  yAxisId="left"
+                  dataKey="estimatedHours"
+                  name="Laskennallinen kuorma (h)"
+                  fill="#0ea5e9"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="credits"
+                  name="Suoritetut op"
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
+
+      {upcomingWeeklySchedule.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-3">
+            <h2 className="text-base font-semibold text-slate-900">
+              Tulevien viikkojen kalenterikuorma (Lukkarikone + Moodle)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Seuraavat 12 viikkoa: tulevat opetuskerrat ja määräajat lähteittäin.
+            </p>
+          </div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={upcomingWeeklySchedule}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="lukkarikone" name="Lukkarikone (tulevat)" stackId="u" fill="#4f46e5" />
+                <Bar dataKey="moodle" name="Moodle (määräajat)" stackId="u" fill="#0d9488" />
+                <Bar dataKey="other" name="Muut" stackId="u" fill="#94a3b8" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
 
       {/* Quick Add Session */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
