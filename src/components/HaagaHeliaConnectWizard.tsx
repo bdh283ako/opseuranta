@@ -15,6 +15,8 @@ import {
   Compass,
   ArrowRight,
 } from "lucide-react";
+import type { SourceImportPreview } from "@/lib/connectors/peppi-export";
+import { ImportPreviewWarningCard } from "@/components/ImportPreviewWarningCard";
 
 export interface SourceStatusCounts {
   lukkarikoneEventsCount: number;
@@ -36,16 +38,39 @@ export function HaagaHeliaConnectWizard({
   const [peppiPdfFile, setPeppiPdfFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [pendingImport, setPendingImport] = useState<
+    | {
+        kind: "ical";
+        target: "lukkarikone" | "moodle_ical";
+        url: string;
+        preview: SourceImportPreview;
+      }
+    | {
+        kind: "peppi";
+        file: File | null;
+        text: string;
+        preview: SourceImportPreview;
+      }
+    | null
+  >(null);
 
-  async function submitIcal(target: "lukkarikone" | "moodle_ical", url: string) {
-    if (!url.trim()) return;
+  async function applyIcal(
+    target: "lukkarikone" | "moodle_ical",
+    url: string,
+    replaceExisting: boolean
+  ) {
     setBusy(target);
     setStatus(null);
     try {
       const res = await fetch("/api/sync/ical", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, feedUrl: url.trim() }),
+        body: JSON.stringify({
+          target,
+          feedUrl: url.trim(),
+          mode: "apply",
+          replaceExisting,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -54,6 +79,7 @@ export function HaagaHeliaConnectWizard({
       }
       if (target === "lukkarikone") setLukkariUrl("");
       else setMoodleIcalUrl("");
+      setPendingImport(null);
 
       setStatus({
         type: "ok",
@@ -61,11 +87,91 @@ export function HaagaHeliaConnectWizard({
           target === "lukkarikone" ? "Lukkarikone" : "Moodle-kalenteri"
         } tuotu: ${data.result?.eventsUpserted ?? 0} tapahtumaa (${
           data.result?.matchedToCourses ?? 0
-        } yhdistetty kurssiin).`,
+        } yhdistetty kurssiin${
+          data.result?.eventsRemoved ? `, ${data.result.eventsRemoved} vanhaa poistettu` : ""
+        }).`,
       });
       router.refresh();
     } catch {
       setStatus({ type: "err", text: "Yhteysvirhe kalenterituonnissa." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submitIcal(target: "lukkarikone" | "moodle_ical", url: string) {
+    if (!url.trim()) return;
+    setBusy(target);
+    setStatus(null);
+    setPendingImport(null);
+    try {
+      const res = await fetch("/api/sync/ical", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, feedUrl: url.trim(), mode: "preview" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus({ type: "err", text: data.error ?? "Kalenterisyötteen esikatselu epäonnistui." });
+        return;
+      }
+      const preview = data.preview as SourceImportPreview;
+      if (preview.hasExistingData) {
+        setPendingImport({ kind: "ical", target, url: url.trim(), preview });
+        setBusy(null);
+        return;
+      }
+      await applyIcal(target, url.trim(), false);
+    } catch {
+      setStatus({ type: "err", text: "Yhteysvirhe kalenterituonnissa." });
+      setBusy(null);
+    }
+  }
+
+  async function applyPeppi(
+    file: File | null,
+    text: string,
+    replaceExisting: boolean
+  ) {
+    setBusy("peppi");
+    setStatus(null);
+    try {
+      let res: Response;
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("mode", "apply");
+        formData.append("replaceExisting", String(replaceExisting));
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: text, mode: "apply", replaceExisting }),
+        });
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus({ type: "err", text: data.error ?? "Peppi-tuonti epäonnistui." });
+        return;
+      }
+      setPeppiText("");
+      setPeppiPdfFile(null);
+      setPendingImport(null);
+      setStatus({
+        type: "ok",
+        text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${
+          data.result?.coursesInserted ?? 0
+        } uutta, ${data.result?.coursesUpdated ?? 0} päivitetty${
+          data.result?.coursesRemoved ? `, ${data.result.coursesRemoved} vanhaa poistettu` : ""
+        }).`,
+      });
+      router.refresh();
+    } catch {
+      setStatus({ type: "err", text: "Yhteysvirhe Peppi-tuonnissa." });
     } finally {
       setBusy(null);
     }
@@ -76,11 +182,13 @@ export function HaagaHeliaConnectWizard({
     if (!peppiPdfFile && !peppiText.trim()) return;
     setBusy("peppi");
     setStatus(null);
+    setPendingImport(null);
     try {
       let res: Response;
       if (peppiPdfFile) {
         const formData = new FormData();
         formData.append("file", peppiPdfFile);
+        formData.append("mode", "preview");
         res = await fetch("/api/sync/peppi", {
           method: "POST",
           body: formData,
@@ -89,26 +197,29 @@ export function HaagaHeliaConnectWizard({
         res = await fetch("/api/sync/peppi", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: peppiText }),
+          body: JSON.stringify({ content: peppiText, mode: "preview" }),
         });
       }
       const data = await res.json();
       if (!res.ok) {
-        setStatus({ type: "err", text: data.error ?? "Peppi-tuonti epäonnistui." });
+        setStatus({ type: "err", text: data.error ?? "Peppi-esikatselu epäonnistui." });
+        setBusy(null);
         return;
       }
-      setPeppiText("");
-      setPeppiPdfFile(null);
-      setStatus({
-        type: "ok",
-        text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${
-          data.result?.coursesInserted ?? 0
-        } uutta, ${data.result?.coursesUpdated ?? 0} päivitetty).`,
-      });
-      router.refresh();
+      const preview = data.preview as SourceImportPreview;
+      if (preview.hasExistingData) {
+        setPendingImport({
+          kind: "peppi",
+          file: peppiPdfFile,
+          text: peppiText,
+          preview,
+        });
+        setBusy(null);
+        return;
+      }
+      await applyPeppi(peppiPdfFile, peppiText, false);
     } catch {
       setStatus({ type: "err", text: "Yhteysvirhe Peppi-tuonnissa." });
-    } finally {
       setBusy(null);
     }
   }
@@ -192,6 +303,21 @@ export function HaagaHeliaConnectWizard({
           )}
           <span>{status.text}</span>
         </div>
+      )}
+
+      {pendingImport && (
+        <ImportPreviewWarningCard
+          preview={pendingImport.preview}
+          busy={busy !== null}
+          onCancel={() => setPendingImport(null)}
+          onConfirmReplace={() => {
+            if (pendingImport.kind === "ical") {
+              void applyIcal(pendingImport.target, pendingImport.url, true);
+            } else {
+              void applyPeppi(pendingImport.file, pendingImport.text, true);
+            }
+          }}
+        />
       )}
 
       {/* 3 Main Sources: 1. Peppi (Suoritukset), 2. Moodle (Nykytilanne), 3. Lukkarikone (Tulevat) */}

@@ -1,6 +1,7 @@
 import ical from "node-ical";
-import { eq } from "drizzle-orm";
-import { db, courses, externalSyncRuns } from "@/db";
+import { and, eq, inArray, like } from "drizzle-orm";
+import { db, courseAssessments, courses, externalSyncRuns } from "@/db";
+import type { SourceImportPreview } from "@/lib/connectors/peppi-export";
 import {
   extractSafeCourseCode,
   redactSecrets,
@@ -60,13 +61,201 @@ export interface IcalSyncResult {
   syncRunId: string;
   eventsParsed: number;
   eventsUpserted: number;
+  eventsRemoved: number;
   matchedToCourses: number;
+}
+
+async function fetchAndCanonicalizeIcalEvents(
+  target: IcalFeedTarget,
+  feedUrl: string
+): Promise<{
+  normalizedCount: number;
+  skippedPastEvents: number;
+  dedupedEvents: CanonicalEvent[];
+}> {
+  const cfg = FEED_TARGET_CONFIG[target];
+  const response = await fetch(feedUrl, {
+    headers: { Accept: "text/calendar, text/plain" },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`iCal-syötteen haku epäonnistui (HTTP ${response.status}).`);
+  }
+
+  const icsText = await response.text();
+  const parsed = ical.sync.parseICS(icsText);
+
+  const normalizedEvents: NormalizedEvent[] = [];
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+  let skippedPastEvents = 0;
+
+  for (const entry of Object.values(parsed)) {
+    if (!entry || entry.type !== "VEVENT") continue;
+
+    const startAt = entry.start ? new Date(entry.start) : null;
+    if (target === "lukkarikone" && startAt && startAt < startOfToday) {
+      skippedPastEvents++;
+      continue;
+    }
+
+    const rawTitle = sanitizeExternalText(
+      typeof entry.summary === "string" ? entry.summary : null,
+      200
+    );
+    if (!rawTitle) continue;
+
+    const uid =
+      typeof entry.uid === "string" && entry.uid.trim()
+        ? entry.uid.trim()
+        : `${rawTitle}-${entry.start ? new Date(entry.start).toISOString() : "nodate"}`;
+
+    const location = sanitizeExternalText(
+      typeof entry.location === "string" ? entry.location : null,
+      120
+    );
+    const description = sanitizeExternalText(
+      typeof entry.description === "string" ? entry.description : null,
+      240
+    );
+    const courseCode =
+      extractSafeCourseCode(rawTitle) ?? extractSafeCourseCode(description);
+
+    normalizedEvents.push({
+      uid,
+      title: rawTitle,
+      startAt,
+      endAt: entry.end ? new Date(entry.end) : null,
+      location,
+      courseCode,
+      notes:
+        [location ? `Paikka: ${location}` : null, description]
+          .filter(Boolean)
+          .join(" · ") || null,
+    });
+  }
+
+  const canonicalEvents: CanonicalEvent[] = [];
+  for (const ev of normalizedEvents) {
+    const ce = canonicalizeEvent({
+      source: cfg.source,
+      externalId: `${cfg.externalPrefix}${ev.uid}`,
+      courseCode: ev.courseCode,
+      title: ev.title,
+      startAt: ev.startAt,
+      endAt: ev.endAt,
+      category: cfg.defaultCategory,
+      notes: ev.notes,
+    });
+    if (ce) canonicalEvents.push(ce);
+  }
+
+  return {
+    normalizedCount: normalizedEvents.length,
+    skippedPastEvents,
+    dedupedEvents: mergeDuplicateEvents(canonicalEvents),
+  };
+}
+
+export async function previewIcalFeedDiff(options: {
+  target: IcalFeedTarget;
+  feedUrl?: string;
+}): Promise<SourceImportPreview> {
+  const target = options.target;
+  const cfg = FEED_TARGET_CONFIG[target];
+  const feedUrl = options.feedUrl ?? process.env[cfg.envVar];
+  if (!feedUrl || !feedUrl.trim()) {
+    throw new Error(`${cfg.envVar} puuttuu.`);
+  }
+
+  const { dedupedEvents } = await fetchAndCanonicalizeIcalEvents(target, feedUrl);
+
+  const existingRows = await db
+    .select({
+      id: courseAssessments.id,
+      title: courseAssessments.title,
+      dueAt: courseAssessments.dueAt,
+      externalId: courseAssessments.externalId,
+      canonicalKey: courseAssessments.canonicalKey,
+    })
+    .from(courseAssessments)
+    .where(like(courseAssessments.externalId, `${cfg.externalPrefix}%`));
+
+  const existingByKey = new Map<string, (typeof existingRows)[number]>();
+  for (const r of existingRows) {
+    if (r.canonicalKey) existingByKey.set(r.canonicalKey, r);
+  }
+
+  const added: SourceImportPreview["added"] = [];
+  const changed: SourceImportPreview["changed"] = [];
+  const removed: SourceImportPreview["removed"] = [];
+  let unchangedCount = 0;
+  const incomingKeys = new Set<string>();
+
+  for (const ev of dedupedEvents) {
+    incomingKeys.add(ev.canonicalKey);
+    const prev = existingByKey.get(ev.canonicalKey);
+    const nextDate = ev.dueAt ? ev.dueAt.toISOString().slice(0, 16).replace("T", " ") : "—";
+
+    if (!prev) {
+      added.push({
+        code: ev.courseCode,
+        name: ev.displayTitle,
+        detail: nextDate,
+      });
+      continue;
+    }
+
+    const diffs: string[] = [];
+    if (prev.title !== ev.displayTitle) {
+      diffs.push(`Otsikko: "${prev.title}" → "${ev.displayTitle}"`);
+    }
+    const prevDate = prev.dueAt ? prev.dueAt.toISOString().slice(0, 16).replace("T", " ") : "—";
+    if (prevDate !== nextDate) {
+      diffs.push(`Aika: ${prevDate} → ${nextDate}`);
+    }
+
+    if (diffs.length > 0) {
+      changed.push({ code: ev.courseCode, name: ev.displayTitle, changes: diffs });
+    } else {
+      unchangedCount++;
+    }
+  }
+
+  for (const prev of existingRows) {
+    if (!prev.canonicalKey || !incomingKeys.has(prev.canonicalKey)) {
+      removed.push({
+        code: null,
+        name: prev.title,
+        detail: prev.dueAt ? prev.dueAt.toISOString().slice(0, 16).replace("T", " ") : "—",
+      });
+    }
+  }
+
+  const labelMap: Record<IcalFeedTarget, string> = {
+    lukkarikone: "Lukkarikone (iCal)",
+    moodle_ical: "Moodle-kalenteri (iCal)",
+    generic: "iCal-syöte",
+  };
+
+  return {
+    sourceLabel: labelMap[target],
+    hasExistingData: existingRows.length > 0,
+    existingCount: existingRows.length,
+    incomingCount: dedupedEvents.length,
+    unchangedCount,
+    added,
+    changed,
+    removed,
+  };
 }
 
 export async function syncIcalFeed(options?: {
   target?: IcalFeedTarget;
   feedUrl?: string;
   sourceLabel?: string;
+  replaceExisting?: boolean;
 }): Promise<IcalSyncResult> {
   const target: IcalFeedTarget = options?.target ?? "generic";
   const cfg = FEED_TARGET_CONFIG[target];
@@ -90,67 +279,8 @@ export async function syncIcalFeed(options?: {
     .returning();
 
   try {
-    const response = await fetch(feedUrl, {
-      headers: { Accept: "text/calendar, text/plain" },
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      throw new Error(`iCal-syötteen haku epäonnistui (HTTP ${response.status}).`);
-    }
-
-    const icsText = await response.text();
-    const parsed = ical.sync.parseICS(icsText);
-
-    const normalizedEvents: NormalizedEvent[] = [];
-    const startOfToday = new Date();
-    startOfToday.setUTCHours(0, 0, 0, 0);
-    let skippedPastEvents = 0;
-
-    for (const entry of Object.values(parsed)) {
-      if (!entry || entry.type !== "VEVENT") continue;
-
-      const startAt = entry.start ? new Date(entry.start) : null;
-      if (target === "lukkarikone" && startAt && startAt < startOfToday) {
-        skippedPastEvents++;
-        continue;
-      }
-
-      // Privacy: explicitly ignore attendee, organizer, contact fields
-      const rawTitle = sanitizeExternalText(
-        typeof entry.summary === "string" ? entry.summary : null,
-        200
-      );
-      if (!rawTitle) continue;
-
-      const uid =
-        typeof entry.uid === "string" && entry.uid.trim()
-          ? entry.uid.trim()
-          : `${rawTitle}-${entry.start ? new Date(entry.start).toISOString() : "nodate"}`;
-
-      const location = sanitizeExternalText(
-        typeof entry.location === "string" ? entry.location : null,
-        120
-      );
-      const description = sanitizeExternalText(
-        typeof entry.description === "string" ? entry.description : null,
-        240
-      );
-      const courseCode =
-        extractSafeCourseCode(rawTitle) ?? extractSafeCourseCode(description);
-
-      normalizedEvents.push({
-        uid,
-        title: rawTitle,
-        startAt: entry.start ? new Date(entry.start) : null,
-        endAt: entry.end ? new Date(entry.end) : null,
-        location,
-        courseCode,
-        notes: [location ? `Paikka: ${location}` : null, description]
-          .filter(Boolean)
-          .join(" · ") || null,
-      });
-    }
+    const { normalizedCount, skippedPastEvents, dedupedEvents } =
+      await fetchAndCanonicalizeIcalEvents(target, feedUrl);
 
     // Load existing courses for matching
     const existingCourses = await db.select().from(courses);
@@ -183,27 +313,13 @@ export async function syncIcalFeed(options?: {
       fallbackCourseId = createdFallback.id;
     }
 
-    // Canonicalize & deduplicate in memory before DB write
-    const canonicalEvents: CanonicalEvent[] = [];
-    for (const ev of normalizedEvents) {
-      const ce = canonicalizeEvent({
-        source: cfg.source,
-        externalId: `${cfg.externalPrefix}${ev.uid}`,
-        courseCode: ev.courseCode,
-        title: ev.title,
-        startAt: ev.startAt,
-        endAt: ev.endAt,
-        category: cfg.defaultCategory,
-        notes: ev.notes,
-      });
-      if (ce) canonicalEvents.push(ce);
-    }
-
-    const dedupedEvents = mergeDuplicateEvents(canonicalEvents);
     let upserted = 0;
     let matchedToCourses = 0;
+    let eventsRemoved = 0;
+    const incomingKeys = new Set<string>();
 
     for (const ev of dedupedEvents) {
+      incomingKeys.add(ev.canonicalKey);
       const matchedCourseId = ev.courseCode
         ? courseByCode.get(ev.courseCode.toLowerCase())
         : undefined;
@@ -217,6 +333,29 @@ export async function syncIcalFeed(options?: {
       upserted++;
     }
 
+    if (options?.replaceExisting) {
+      const existingRows = await db
+        .select({ id: courseAssessments.id, canonicalKey: courseAssessments.canonicalKey })
+        .from(courseAssessments)
+        .where(like(courseAssessments.externalId, `${cfg.externalPrefix}%`));
+
+      const toDelete = existingRows
+        .filter((r) => !r.canonicalKey || !incomingKeys.has(r.canonicalKey))
+        .map((r) => r.id);
+
+      if (toDelete.length > 0) {
+        await db
+          .delete(courseAssessments)
+          .where(
+            and(
+              like(courseAssessments.externalId, `${cfg.externalPrefix}%`),
+              inArray(courseAssessments.id, toDelete)
+            )
+          );
+        eventsRemoved = toDelete.length;
+      }
+    }
+
     await db
       .update(externalSyncRuns)
       .set({
@@ -224,9 +363,10 @@ export async function syncIcalFeed(options?: {
         finishedAt: new Date(),
         recordsImported: upserted,
         summary: sanitizeLogSummary({
-          eventsParsed: normalizedEvents.length,
+          eventsParsed: normalizedCount,
           skippedPastEvents,
           eventsUpserted: upserted,
+          eventsRemoved,
           matchedToCourses,
         }),
       })
@@ -235,8 +375,9 @@ export async function syncIcalFeed(options?: {
     return {
       target,
       syncRunId: syncRun.id,
-      eventsParsed: normalizedEvents.length,
+      eventsParsed: normalizedCount,
       eventsUpserted: upserted,
+      eventsRemoved,
       matchedToCourses,
     };
   } catch (err) {

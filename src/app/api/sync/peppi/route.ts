@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   extractTextFromPdfBuffer,
   importPeppiTranscript,
+  previewPeppiTranscriptDiff,
 } from "@/lib/connectors/peppi-export";
 import { redactSecrets } from "@/lib/privacy-guard";
 
@@ -13,15 +14,25 @@ const peppiPayloadSchema = z.object({
     .string()
     .min(5, "Syöte on tyhjä.")
     .max(500_000, "Syöte on liian suuri."),
+  mode: z.enum(["preview", "apply"]).optional().default("apply"),
+  replaceExisting: z.boolean().optional().default(false),
 });
 
 export async function POST(req: Request) {
   try {
     const contentType = req.headers.get("content-type") ?? "";
     let rawContent = "";
+    let mode: "preview" | "apply" = "apply";
+    let replaceExisting = false;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
+      const rawMode = formData.get("mode");
+      if (rawMode === "preview" || rawMode === "apply") {
+        mode = rawMode;
+      }
+      replaceExisting = formData.get("replaceExisting") === "true";
+
       const file = formData.get("file");
       if (!(file instanceof File)) {
         return NextResponse.json(
@@ -61,6 +72,8 @@ export async function POST(req: Request) {
       const body = await req.json();
       const parsed = peppiPayloadSchema.parse(body);
       rawContent = parsed.content;
+      mode = parsed.mode;
+      replaceExisting = parsed.replaceExisting;
     }
 
     if (!rawContent || rawContent.trim().length < 5) {
@@ -70,7 +83,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await importPeppiTranscript(rawContent);
+    if (mode === "preview") {
+      const preview = await previewPeppiTranscriptDiff(rawContent);
+      return NextResponse.json(
+        { ok: true, preview },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const result = await importPeppiTranscript(rawContent, { replaceExisting });
 
     return NextResponse.json(
       { ok: true, result },

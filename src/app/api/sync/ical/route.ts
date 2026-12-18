@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  previewIcalFeedDiff,
   syncAllConfiguredIcalFeeds,
   syncIcalFeed,
   type IcalFeedTarget,
@@ -40,6 +41,8 @@ function assertSafeHttpsFeedUrl(raw: string): string {
 export async function POST(req: Request) {
   let target: "all" | IcalFeedTarget = "all";
   let feedUrl: string | undefined;
+  let mode: "preview" | "apply" = "apply";
+  let replaceExisting = false;
 
   try {
     const body = await req.json();
@@ -50,6 +53,12 @@ export async function POST(req: Request) {
       body?.target === "all"
     ) {
       target = body.target;
+    }
+    if (body?.mode === "preview" || body?.mode === "apply") {
+      mode = body.mode;
+    }
+    if (body?.replaceExisting === true) {
+      replaceExisting = true;
     }
     if (typeof body?.feedUrl === "string" && body.feedUrl.trim().length > 0) {
       feedUrl = assertSafeHttpsFeedUrl(body.feedUrl);
@@ -67,7 +76,21 @@ export async function POST(req: Request) {
   if (feedUrl) {
     try {
       const effectiveTarget: IcalFeedTarget = target === "all" ? "generic" : target;
-      const result = await syncIcalFeed({ target: effectiveTarget, feedUrl });
+      if (mode === "preview") {
+        const preview = await previewIcalFeedDiff({
+          target: effectiveTarget,
+          feedUrl,
+        });
+        return NextResponse.json(
+          { ok: true, preview },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      const result = await syncIcalFeed({
+        target: effectiveTarget,
+        feedUrl,
+        replaceExisting,
+      });
       return NextResponse.json(
         { ok: true, result },
         { headers: { "Cache-Control": "no-store" } }

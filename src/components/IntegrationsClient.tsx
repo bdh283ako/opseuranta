@@ -17,6 +17,8 @@ import type {
   SchoolSystemConnector,
 } from "@/lib/connectors/types";
 import type { ConflictSummary } from "@/lib/analytics/truth-comparison";
+import type { SourceImportPreview } from "@/lib/connectors/peppi-export";
+import { ImportPreviewWarningCard } from "@/components/ImportPreviewWarningCard";
 import { PasskeyRegisterCard } from "@/components/PasskeyRegisterCard";
 
 interface SyncRun {
@@ -45,6 +47,11 @@ export function IntegrationsClient({
   const [runningId, setRunningId] = useState<string | null>(null);
   const [peppiText, setPeppiText] = useState("");
   const [peppiPdfFile, setPeppiPdfFile] = useState<File | null>(null);
+  const [pendingPeppi, setPendingPeppi] = useState<{
+    file: File | null;
+    text: string;
+    preview: SourceImportPreview;
+  } | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   async function triggerSync(connectorId: string) {
@@ -227,16 +234,20 @@ export function IntegrationsClient({
             ? configFlags.moodleConfigured
             : c.status === "active";
 
-          async function handlePeppiImport(e: React.FormEvent) {
-    e.preventDefault();
-    if (!peppiPdfFile && !peppiText.trim()) return;
+          async function applyPeppiImport(
+    file: File | null,
+    text: string,
+    replaceExisting: boolean
+  ) {
     setRunningId("peppi_transcript");
     setMsg(null);
     try {
       let res: Response;
-      if (peppiPdfFile) {
+      if (file) {
         const formData = new FormData();
-        formData.append("file", peppiPdfFile);
+        formData.append("file", file);
+        formData.append("mode", "apply");
+        formData.append("replaceExisting", String(replaceExisting));
         res = await fetch("/api/sync/peppi", {
           method: "POST",
           body: formData,
@@ -245,7 +256,7 @@ export function IntegrationsClient({
         res = await fetch("/api/sync/peppi", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: peppiText }),
+          body: JSON.stringify({ content: text, mode: "apply", replaceExisting }),
         });
       }
       const data = await res.json();
@@ -255,14 +266,57 @@ export function IntegrationsClient({
       }
       setPeppiText("");
       setPeppiPdfFile(null);
+      setPendingPeppi(null);
       setMsg({
         type: "ok",
-        text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${data.result?.coursesInserted ?? 0} uutta, ${data.result?.coursesUpdated ?? 0} päivitetty).`,
+        text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${data.result?.coursesInserted ?? 0} uutta, ${data.result?.coursesUpdated ?? 0} päivitetty${data.result?.coursesRemoved ? `, ${data.result.coursesRemoved} vanhaa poistettu` : ""}).`,
       });
       router.refresh();
     } catch {
       setMsg({ type: "err", text: "Yhteysvirhe Peppi-tuonnissa." });
     } finally {
+      setRunningId(null);
+    }
+  }
+
+  async function handlePeppiImport(e: React.FormEvent) {
+    e.preventDefault();
+    if (!peppiPdfFile && !peppiText.trim()) return;
+    setRunningId("peppi_transcript");
+    setMsg(null);
+    setPendingPeppi(null);
+    try {
+      let res: Response;
+      if (peppiPdfFile) {
+        const formData = new FormData();
+        formData.append("file", peppiPdfFile);
+        formData.append("mode", "preview");
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: peppiText, mode: "preview" }),
+        });
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "Peppi-esikatselu epäonnistui." });
+        setRunningId(null);
+        return;
+      }
+      const preview = data.preview as SourceImportPreview;
+      if (preview.hasExistingData) {
+        setPendingPeppi({ file: peppiPdfFile, text: peppiText, preview });
+        setRunningId(null);
+        return;
+      }
+      await applyPeppiImport(peppiPdfFile, peppiText, false);
+    } catch {
+      setMsg({ type: "err", text: "Yhteysvirhe Peppi-tuonnissa." });
       setRunningId(null);
     }
   }
@@ -326,7 +380,22 @@ export function IntegrationsClient({
               </div>
 
               {isPeppi && (
-                <form onSubmit={handlePeppiImport} className="mt-4 border-t border-slate-100 pt-3 space-y-2">
+                <div className="mt-4 border-t border-slate-100 pt-3 space-y-3">
+                  {pendingPeppi && (
+                    <ImportPreviewWarningCard
+                      preview={pendingPeppi.preview}
+                      busy={runningId === "peppi_transcript"}
+                      onCancel={() => setPendingPeppi(null)}
+                      onConfirmReplace={() =>
+                        void applyPeppiImport(
+                          pendingPeppi.file,
+                          pendingPeppi.text,
+                          true
+                        )
+                      }
+                    />
+                  )}
+                  <form onSubmit={handlePeppiImport} className="space-y-2">
                   {peppiPdfFile ? (
                     <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs text-emerald-900">
                       <span className="truncate font-medium">{peppiPdfFile.name}</span>
@@ -366,6 +435,7 @@ export function IntegrationsClient({
                     </button>
                   </div>
                 </form>
+                </div>
               )}
 
               {(isIcal || isMoodle) && (

@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { extractText } from "unpdf";
-import { db, externalSyncRuns } from "@/db";
+import { db, courses, externalSyncRuns } from "@/db";
 import { normalizeCourseCode } from "@/lib/connectors/event-canonicalizer";
 import { upsertExternalCourse } from "@/lib/connectors/course-upsert";
 import {
@@ -26,6 +26,18 @@ export interface PeppiImportResult {
   coursesParsed: number;
   coursesInserted: number;
   coursesUpdated: number;
+  coursesRemoved: number;
+}
+
+export interface SourceImportPreview {
+  sourceLabel: string;
+  hasExistingData: boolean;
+  existingCount: number;
+  incomingCount: number;
+  unchangedCount: number;
+  added: Array<{ code: string | null; name: string; detail: string }>;
+  changed: Array<{ code: string | null; name: string; changes: string[] }>;
+  removed: Array<{ code: string | null; name: string; detail: string }>;
 }
 
 function parseDateISO(text: string): string | null {
@@ -374,8 +386,118 @@ export function parsePeppiTranscript(rawInput: string): PeppiTranscriptCourse[] 
   return parsed;
 }
 
-export async function importPeppiTranscript(
+function buildPeppiExternalId(item: PeppiTranscriptCourse): string {
+  return item.code
+    ? `peppi:${item.code}`
+    : `peppi:${item.name.toLowerCase().replace(/[^a-z0-9äöå]+/gi, "-")}`;
+}
+
+export async function previewPeppiTranscriptDiff(
   rawInput: string
+): Promise<SourceImportPreview> {
+  const items = parsePeppiTranscript(rawInput);
+  const existingRows = await db
+    .select({
+      externalId: courses.externalId,
+      courseCode: courses.courseCode,
+      name: courses.name,
+      credits: courses.credits,
+      gradeLabel: courses.gradeLabel,
+      gradeNumeric: courses.gradeNumeric,
+      isCreditTransfer: courses.isCreditTransfer,
+      gradedDate: courses.gradedDate,
+    })
+    .from(courses)
+    .where(eq(courses.externalSource, "PEPPI_TRANSCRIPT"));
+
+  const existingByExtId = new Map(
+    existingRows
+      .filter((r): r is typeof r & { externalId: string } => Boolean(r.externalId))
+      .map((r) => [r.externalId, r])
+  );
+
+  const added: SourceImportPreview["added"] = [];
+  const changed: SourceImportPreview["changed"] = [];
+  const removed: SourceImportPreview["removed"] = [];
+  let unchangedCount = 0;
+
+  const incomingIds = new Set<string>();
+
+  for (const item of items) {
+    const extId = buildPeppiExternalId(item);
+    incomingIds.add(extId);
+    const prev = existingByExtId.get(extId);
+
+    if (!prev) {
+      added.push({
+        code: item.code,
+        name: item.name,
+        detail: `${item.credits.toFixed(1)} op · ${item.gradeLabel ?? "H"}`,
+      });
+      continue;
+    }
+
+    const diffs: string[] = [];
+    const prevCredits = Number(prev.credits ?? 0).toFixed(1);
+    const nextCredits = item.credits.toFixed(1);
+    if (prevCredits !== nextCredits) {
+      diffs.push(`OP: ${prevCredits} → ${nextCredits}`);
+    }
+
+    const prevGrade = prev.gradeLabel ?? (prev.gradeNumeric !== null ? String(prev.gradeNumeric) : "—");
+    const nextGrade = item.gradeLabel ?? (item.gradeNumeric !== null ? String(item.gradeNumeric) : "—");
+    if (prevGrade !== nextGrade) {
+      diffs.push(`Arvosana: ${prevGrade} → ${nextGrade}`);
+    }
+
+    const prevRecognized = prev.isCreditTransfer ? "Hyväksiluettu" : "Suoritettu";
+    const nextRecognized = item.status === "RECOGNIZED" ? "Hyväksiluettu" : "Suoritettu";
+    if (prevRecognized !== nextRecognized) {
+      diffs.push(`Tila: ${prevRecognized} → ${nextRecognized}`);
+    }
+
+    const prevDate = prev.gradedDate ?? "—";
+    const nextDate = item.completedAt ?? "—";
+    if (prevDate !== nextDate) {
+      diffs.push(`Päivä: ${prevDate} → ${nextDate}`);
+    }
+
+    if (prev.name !== item.name) {
+      diffs.push(`Nimi: "${prev.name}" → "${item.name}"`);
+    }
+
+    if (diffs.length > 0) {
+      changed.push({ code: item.code, name: item.name, changes: diffs });
+    } else {
+      unchangedCount++;
+    }
+  }
+
+  for (const prev of existingRows) {
+    if (prev.externalId && !incomingIds.has(prev.externalId)) {
+      removed.push({
+        code: prev.courseCode,
+        name: prev.name,
+        detail: `${Number(prev.credits ?? 0).toFixed(1)} op · ${prev.gradeLabel ?? "—"}`,
+      });
+    }
+  }
+
+  return {
+    sourceLabel: "Peppi-suoritusote",
+    hasExistingData: existingRows.length > 0,
+    existingCount: existingRows.length,
+    incomingCount: items.length,
+    unchangedCount,
+    added,
+    changed,
+    removed,
+  };
+}
+
+export async function importPeppiTranscript(
+  rawInput: string,
+  options?: { replaceExisting?: boolean }
 ): Promise<PeppiImportResult> {
   const [syncRun] = await db
     .insert(externalSyncRuns)
@@ -391,11 +513,12 @@ export async function importPeppiTranscript(
     const items = parsePeppiTranscript(rawInput);
     let inserted = 0;
     let updated = 0;
+    let removedCount = 0;
+    const incomingIds = new Set<string>();
 
     for (const item of items) {
-      const extId = item.code
-        ? `peppi:${item.code}`
-        : `peppi:${item.name.toLowerCase().replace(/[^a-z0-9äöå]+/gi, "-")}`;
+      const extId = buildPeppiExternalId(item);
+      incomingIds.add(extId);
 
       const res = await upsertExternalCourse({
         externalSource: "PEPPI_TRANSCRIPT",
@@ -415,6 +538,29 @@ export async function importPeppiTranscript(
       else updated++;
     }
 
+    if (options?.replaceExisting) {
+      const existingRows = await db
+        .select({ id: courses.id, externalId: courses.externalId })
+        .from(courses)
+        .where(eq(courses.externalSource, "PEPPI_TRANSCRIPT"));
+
+      const toDelete = existingRows
+        .filter((r) => r.externalId && !incomingIds.has(r.externalId))
+        .map((r) => r.id);
+
+      if (toDelete.length > 0) {
+        await db
+          .delete(courses)
+          .where(
+            and(
+              eq(courses.externalSource, "PEPPI_TRANSCRIPT"),
+              inArray(courses.id, toDelete)
+            )
+          );
+        removedCount = toDelete.length;
+      }
+    }
+
     await db
       .update(externalSyncRuns)
       .set({
@@ -425,6 +571,7 @@ export async function importPeppiTranscript(
           coursesParsed: items.length,
           coursesInserted: inserted,
           coursesUpdated: updated,
+          coursesRemoved: removedCount,
         }),
       })
       .where(eq(externalSyncRuns.id, syncRun.id));
@@ -434,6 +581,7 @@ export async function importPeppiTranscript(
       coursesParsed: items.length,
       coursesInserted: inserted,
       coursesUpdated: updated,
+      coursesRemoved: removedCount,
     };
   } catch (err) {
     const safeMsg = redactSecrets(

@@ -19,6 +19,7 @@ import type {
   ModuleProgressItem,
   PaceForecast,
   PeriodCreditPoint,
+  UpcomingWeekPoint,
 } from "@/lib/analytics/study-metrics";
 
 interface DashboardClientProps {
@@ -28,6 +29,7 @@ interface DashboardClientProps {
   gradedCourseCount: number;
   moduleProgress: ModuleProgressItem[];
   periodStats: PeriodCreditPoint[];
+  upcomingWeeklySchedule: UpcomingWeekPoint[];
   paceForecast: PaceForecast;
   thesisModel: string;
 }
@@ -39,6 +41,7 @@ export function DashboardClient({
   gradedCourseCount,
   moduleProgress,
   periodStats,
+  upcomingWeeklySchedule,
   paceForecast,
   thesisModel: initialThesisModel,
 }: DashboardClientProps) {
@@ -128,7 +131,10 @@ export function DashboardClient({
         </div>
       </div>
 
-      {paceForecast.completedHopsCredits === 0 && paceForecast.totalStudyHours === 0 && (
+      {paceForecast.completedHopsCredits === 0 &&
+        paceForecast.totalStudyHours === 0 &&
+        upcomingWeeklySchedule.length === 0 &&
+        periodStats.length === 0 && (
         <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -397,6 +403,48 @@ export function DashboardClient({
           </ResponsiveContainer>
         </div>
       </section>
+
+      {upcomingWeeklySchedule.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-4">
+            <h2 className="text-base font-semibold text-slate-900">
+              Tulevien viikkojen aikataulu & määräajat (Lukkarikone + Moodle)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Seuraavat 12 viikkoa: tulevat opetuskerrat ja palautukset lähteittäin.
+            </p>
+          </div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={upcomingWeeklySchedule}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Legend />
+                <Bar
+                  dataKey="lukkarikone"
+                  name="Lukkarikone (tulevat)"
+                  stackId="u"
+                  fill="#4f46e5"
+                />
+                <Bar
+                  dataKey="moodle"
+                  name="Moodle (määräajat)"
+                  stackId="u"
+                  fill="#0d9488"
+                />
+                <Bar
+                  dataKey="other"
+                  name="Muut"
+                  stackId="u"
+                  fill="#94a3b8"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

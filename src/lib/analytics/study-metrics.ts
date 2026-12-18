@@ -4,10 +4,13 @@ import {
   degreeModules,
   academicPeriods,
   courses,
+  courseAssessments,
   coursePeriods,
   studySessions,
   studyGoals,
 } from "@/db";
+import { normalizeCourseCode } from "@/lib/connectors/event-canonicalizer";
+import { classifyCourseTrack } from "@/lib/analytics/track-alignment";
 
 export type MedianTier = "low" | "medium" | "high" | "intense";
 
@@ -37,6 +40,15 @@ export interface PeriodCreditPoint {
   plannedCredits: number;
   splitCredits: number;
   gpa: number | null;
+}
+
+export interface UpcomingWeekPoint {
+  weekStart: string;
+  label: string;
+  lukkarikone: number;
+  moodle: number;
+  other: number;
+  total: number;
 }
 
 export interface ModuleProgressItem {
@@ -97,15 +109,55 @@ function getMondayISO(dateStr: string): string {
 }
 
 export async function getStudyDashboardData() {
-  const [allModules, allPeriods, allCourses, allCoursePeriods, allSessions, goalsList] =
-    await Promise.all([
-      db.select().from(degreeModules).orderBy(asc(degreeModules.sortOrder)),
-      db.select().from(academicPeriods).orderBy(asc(academicPeriods.sortOrder)),
-      db.select().from(courses).orderBy(asc(courses.name)),
-      db.select().from(coursePeriods),
-      db.select().from(studySessions).orderBy(desc(studySessions.studyDate)),
-      db.select().from(studyGoals),
-    ]);
+  const [
+    allModules,
+    allPeriods,
+    rawCourses,
+    allAssessments,
+    allCoursePeriods,
+    allSessions,
+    goalsList,
+  ] = await Promise.all([
+    db.select().from(degreeModules).orderBy(asc(degreeModules.sortOrder)),
+    db.select().from(academicPeriods).orderBy(asc(academicPeriods.sortOrder)),
+    db.select().from(courses).orderBy(asc(courses.name)),
+    db
+      .select({
+        id: courseAssessments.id,
+        title: courseAssessments.title,
+        dueAt: courseAssessments.dueAt,
+        externalId: courseAssessments.externalId,
+        confirmedSources: courseAssessments.confirmedSources,
+        status: courseAssessments.status,
+      })
+      .from(courseAssessments),
+    db.select().from(coursePeriods),
+    db.select().from(studySessions).orderBy(desc(studySessions.studyDate)),
+    db.select().from(studyGoals),
+  ]);
+
+  const peppiCompletedCodes = new Set(
+    rawCourses
+      .filter(
+        (c) =>
+          c.externalSource === "PEPPI_TRANSCRIPT" && c.status === "completed"
+      )
+      .map((c) => normalizeCourseCode(c.courseCode))
+      .filter((c): c is string => Boolean(c))
+  );
+
+  const allCourses = rawCourses.filter((c) => {
+    if (c.status === "dropped") return false;
+    const code = normalizeCourseCode(c.courseCode);
+    const archivedByPeppi = Boolean(
+      c.externalSource === "moodle" &&
+        c.status !== "completed" &&
+        c.status !== "awaiting_grade" &&
+        code &&
+        peppiCompletedCodes.has(code)
+    );
+    return !archivedByPeppi;
+  });
 
   const goal = goalsList[0] ?? {
     degreeName: "Tradenomi (AMK), Tietojenkäsittely",
@@ -164,7 +216,7 @@ export async function getStudyDashboardData() {
     }
   }
 
-  const moduleProgress: ModuleProgressItem[] = allModules.map((m) => {
+  let moduleProgress: ModuleProgressItem[] = allModules.map((m) => {
     const st = moduleStats.get(m.id) ?? { completed: 0, planned: 0 };
     return {
       id: m.id,
@@ -178,6 +230,58 @@ export async function getStudyDashboardData() {
       includeInPace: m.includeInPace,
     };
   });
+
+  if (moduleProgress.length === 0 && allCourses.length > 0) {
+    const buckets: Record<
+      string,
+      { name: string; target: number; completed: number; planned: number }
+    > = {
+      software: { name: "Ohjelmistokehitys (SOF)", target: 30, completed: 0, planned: 0 },
+      digital: { name: "Digitaaliset palvelut (DIG)", target: 30, completed: 0, planned: 0 },
+      shared: { name: "Yhteinen silta (Front End / Web)", target: 15, completed: 0, planned: 0 },
+      transfer: { name: "Hyväksiluvut & Harjoittelu", target: 30, completed: 0, planned: 0 },
+      other: { name: "Perus-, kieli- ja muut opinnot", target: 105, completed: 0, planned: 0 },
+    };
+
+    for (const c of allCourses) {
+      const cr = Number(c.credits ?? 0);
+      const isDone = c.status === "completed" || c.status === "awaiting_grade";
+      const isPlanned =
+        c.status === "planned" || c.status === "enrolled" || c.status === "in_progress";
+      if (!isDone && !isPlanned) continue;
+
+      let key = "other";
+      if (c.isCreditTransfer) {
+        key = "transfer";
+      } else {
+        const { track } = classifyCourseTrack({
+          id: c.id,
+          courseCode: c.courseCode,
+          name: c.name,
+          credits: cr,
+          status: c.status,
+          moduleName: null,
+          externalSource: c.externalSource,
+        });
+        key = track;
+      }
+
+      if (isDone) buckets[key].completed += cr;
+      else buckets[key].planned += cr;
+    }
+
+    moduleProgress = Object.entries(buckets).map(([key, b]) => ({
+      id: `auto-${key}`,
+      code: key.toUpperCase(),
+      name: b.name,
+      parentId: null,
+      targetCredits: b.target,
+      completedCredits: Number(b.completed.toFixed(1)),
+      plannedCredits: Number(b.planned.toFixed(1)),
+      includeInHops: true,
+      includeInPace: true,
+    }));
+  }
 
   // 3. Study Time Series (countsAsStudy = true)
   const validSessions = allSessions.filter((s) => s.countsAsStudy);
@@ -251,7 +355,7 @@ export async function getStudyDashboardData() {
 
   // 4. Period Credits & GPA
   const courseById = new Map(allCourses.map((c) => [c.id, c]));
-  const periodStats: PeriodCreditPoint[] = allPeriods
+  let periodStats: PeriodCreditPoint[] = allPeriods
     .filter((p) => p.periodType === "period" || p.periodType === "summer")
     .map((p) => {
       const links = allCoursePeriods.filter((cp) => cp.periodId === p.id);
@@ -290,6 +394,105 @@ export async function getStudyDashboardData() {
           grades.length > 0
             ? Number((grades.reduce((a, b) => a + b, 0) / grades.length).toFixed(2))
             : null,
+      };
+    });
+
+  const hasPeriodCredits = periodStats.some(
+    (p) => p.completedCredits + p.plannedCredits + p.splitCredits > 0
+  );
+  if (!hasPeriodCredits && allCourses.length > 0) {
+    const termMap = new Map<
+      string,
+      { label: string; completed: number; planned: number; grades: number[] }
+    >();
+
+    for (const c of allCourses) {
+      const cr = Number(c.credits ?? 0);
+      const isDone = c.status === "completed" || c.status === "awaiting_grade";
+      const isPlanned =
+        c.status === "planned" || c.status === "enrolled" || c.status === "in_progress";
+      if (!isDone && !isPlanned) continue;
+
+      const dateStr = c.gradedDate ?? c.endDate;
+      let termKey = "9999-9";
+      let termLabel = "Muu / avoin";
+      if (dateStr && /^\d{4}-\d{2}/.test(dateStr)) {
+        const year = dateStr.slice(0, 4);
+        const month = Number(dateStr.slice(5, 7));
+        const isSpring = month >= 1 && month <= 7;
+        termKey = `${year}-${isSpring ? "1" : "2"}`;
+        termLabel = `${year} ${isSpring ? "Kevät" : "Syksy"}`;
+      }
+
+      const entry = termMap.get(termKey) ?? {
+        label: termLabel,
+        completed: 0,
+        planned: 0,
+        grades: [],
+      };
+      if (isDone) entry.completed += cr;
+      else entry.planned += cr;
+      if (isDone && c.gradeNumeric !== null) entry.grades.push(c.gradeNumeric);
+      termMap.set(termKey, entry);
+    }
+
+    periodStats = Array.from(termMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([code, t]) => ({
+        code,
+        name: t.label,
+        completedCredits: Number(t.completed.toFixed(1)),
+        plannedCredits: Number(t.planned.toFixed(1)),
+        splitCredits: 0,
+        gpa:
+          t.grades.length > 0
+            ? Number((t.grades.reduce((a, b) => a + b, 0) / t.grades.length).toFixed(2))
+            : null,
+      }));
+  }
+
+  // 4b. Upcoming Weekly Schedule (next 12 weeks from Lukkarikone + Moodle)
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const horizonEnd = new Date(todayStart.getTime() + 84 * 24 * 60 * 60 * 1000);
+  const upcomingMap = new Map<
+    string,
+    { lukkarikone: number; moodle: number; other: number }
+  >();
+
+  for (const a of allAssessments) {
+    if (!a.dueAt) continue;
+    const dt = new Date(a.dueAt);
+    if (dt < todayStart || dt > horizonEnd) continue;
+    const wk = getMondayISO(dt.toISOString().slice(0, 10));
+    const bucket = upcomingMap.get(wk) ?? { lukkarikone: 0, moodle: 0, other: 0 };
+
+    const isLukkari =
+      a.externalId?.startsWith("lukkarikone:") ||
+      a.confirmedSources.includes("LUKKARIKONE_ICAL");
+    const isMoodle =
+      a.externalId?.startsWith("moodle") ||
+      a.confirmedSources.includes("MOODLE_ICAL") ||
+      a.confirmedSources.includes("MOODLE_REST");
+
+    if (isLukkari) bucket.lukkarikone += 1;
+    else if (isMoodle) bucket.moodle += 1;
+    else bucket.other += 1;
+
+    upcomingMap.set(wk, bucket);
+  }
+
+  const upcomingWeeklySchedule: UpcomingWeekPoint[] = Array.from(upcomingMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([weekStart, b]) => {
+      const [, m, d] = weekStart.split("-");
+      return {
+        weekStart,
+        label: `${Number(d)}.${Number(m)}.`,
+        lukkarikone: b.lukkarikone,
+        moodle: b.moodle,
+        other: b.other,
+        total: b.lukkarikone + b.moodle + b.other,
       };
     });
 
@@ -366,6 +569,7 @@ export async function getStudyDashboardData() {
     monthlySeries,
     weeklySeries,
     periodStats,
+    upcomingWeeklySchedule,
     paceForecast,
   };
 }

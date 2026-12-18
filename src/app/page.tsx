@@ -33,6 +33,7 @@ export default async function HomePage({
       gradedCourseCount={data.gradedCourseCount}
       moduleProgress={data.moduleProgress}
       periodStats={data.periodStats}
+      upcomingWeeklySchedule={data.upcomingWeeklySchedule}
       paceForecast={data.paceForecast}
       thesisModel={data.goal.thesisModel}
     />
