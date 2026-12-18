@@ -320,9 +320,37 @@ export async function syncIcalFeed(options?: {
 
     for (const ev of dedupedEvents) {
       incomingKeys.add(ev.canonicalKey);
-      const matchedCourseId = ev.courseCode
+      let matchedCourseId = ev.courseCode
         ? courseByCode.get(ev.courseCode.toLowerCase())
         : undefined;
+
+      if (!matchedCourseId && ev.courseCode) {
+        const cleanCourseName =
+          ev.displayTitle
+            .replace(new RegExp(`\\b${ev.courseCode}(?:-\\d{4})?\\b`, "gi"), "")
+            .replace(/^[\s\-–:·]+|[\s\-–:·]+$/g, "")
+            .trim() || ev.courseCode;
+
+        const [createdCourse] = await db
+          .insert(courses)
+          .values({
+            courseCode: ev.courseCode,
+            name: cleanCourseName,
+            institution: "Haaga-Helia",
+            status: "enrolled",
+            enrollmentStatus:
+              target === "lukkarikone"
+                ? "Hyväksytty (Lukkarikone)"
+                : "Käynnissä (Moodle)",
+            credits: "0.0",
+            externalSource: cfg.source,
+            externalId: `${cfg.externalPrefix}course:${ev.courseCode}`,
+          })
+          .returning({ id: courses.id });
+
+        matchedCourseId = createdCourse.id;
+        courseByCode.set(ev.courseCode.toLowerCase(), matchedCourseId);
+      }
 
       if (matchedCourseId) {
         matchedToCourses++;

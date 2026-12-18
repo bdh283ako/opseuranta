@@ -26,6 +26,7 @@ export default async function CoursesPage() {
         gradeLabel: courses.gradeLabel,
         notes: courses.notes,
         externalSource: courses.externalSource,
+        externalId: courses.externalId,
       })
       .from(courses)
       .leftJoin(degreeModules, eq(courses.moduleId, degreeModules.id))
@@ -43,7 +44,9 @@ export default async function CoursesPage() {
       .filter((c): c is string => Boolean(c))
   );
 
-  const enrichedCourses = allCourses.map((c) => {
+  const enrichedCourses = allCourses
+    .filter((c) => c.externalId !== "ical:unassigned")
+    .map((c) => {
     const code = normalizeCourseCode(c.courseCode);
     const archivedByPeppi = Boolean(
       c.externalSource === "moodle" &&

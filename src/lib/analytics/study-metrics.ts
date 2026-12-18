@@ -155,7 +155,7 @@ export async function getStudyDashboardData() {
   );
 
   const allCourses = rawCourses.filter((c) => {
-    if (c.status === "dropped") return false;
+    if (c.status === "dropped" || c.externalId === "ical:unassigned") return false;
     const code = normalizeCourseCode(c.courseCode);
     const archivedByPeppi = Boolean(
       c.externalSource === "moodle" &&

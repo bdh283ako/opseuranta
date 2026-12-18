@@ -17,7 +17,8 @@ export interface PeppiTranscriptCourse {
   gradeNumeric: number | null;
   gradeLabel: string | null;
   passedWithoutGrade: boolean;
-  status: "COMPLETED" | "RECOGNIZED";
+  status: "COMPLETED" | "RECOGNIZED" | "ENROLLED" | "PENDING" | "REJECTED";
+  enrollmentStatus?: string | null;
   completedAt: string | null; // YYYY-MM-DD
 }
 
@@ -280,6 +281,55 @@ function isPdfMetadataOrHeaderLine(line: string): boolean {
   return false;
 }
 
+function parseEnrollmentLine(line: string): PeppiTranscriptCourse | null {
+  if (/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(line) && /\b([1-5]|H|Hyv)\b/i.test(line)) {
+    return null;
+  }
+
+  let status: "ENROLLED" | "PENDING" | "REJECTED" | null = null;
+  let enrollmentStatus: string | null = null;
+
+  if (/\b(hyväksytty|accepted|confirmed)\b/i.test(line)) {
+    status = "ENROLLED";
+    enrollmentStatus = "Hyväksytty";
+  } else if (/\b(odottaa|käsittelyssä|pending|ilmoittautunut)\b/i.test(line)) {
+    status = "PENDING";
+    enrollmentStatus = "Odottaa";
+  } else if (/\b(hylätty|rejected|peruttu|cancelled)\b/i.test(line)) {
+    status = "REJECTED";
+    enrollmentStatus = "Hylätty";
+  }
+
+  if (!status) return null;
+
+  const code = normalizeCourseCode(line);
+  const credits = parseCredits(line) ?? 0;
+  const cleaned = sanitizeExternalText(
+    line
+      .replace(code ? new RegExp(`\\b${code}(?:-\\d{4})?\\b`, "gi") : /$^/, " ")
+      .replace(/\b(\d+(?:[.,]\d+)?)\s*op\b/gi, " ")
+      .replace(
+        /\b(hyväksytty|accepted|confirmed|odottaa|käsittelyssä|pending|ilmoittautunut|hylätty|rejected|peruttu|cancelled)\b/gi,
+        " "
+      ),
+    200
+  );
+
+  if (!cleaned || cleaned.length < 3) return null;
+
+  return {
+    code,
+    name: cleaned,
+    credits,
+    gradeNumeric: null,
+    gradeLabel: null,
+    passedWithoutGrade: false,
+    status,
+    enrollmentStatus,
+    completedAt: null,
+  };
+}
+
 function parseHaagaHeliaPdfLine(
   line: string
 ): PeppiTranscriptCourse | null {
@@ -360,7 +410,7 @@ export function parsePeppiTranscript(rawInput: string): PeppiTranscriptCourse[] 
           ? `${pendingNameParts.join(" ")} ${line}`
           : line;
 
-      item = parseHaagaHeliaPdfLine(candidate);
+      item = parseHaagaHeliaPdfLine(candidate) ?? parseEnrollmentLine(candidate);
       if (item) {
         pendingNameParts = [];
       } else if (!/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(line)) {
@@ -528,6 +578,7 @@ export async function importPeppiTranscript(
         institution: "Haaga-Helia",
         credits: item.credits,
         status: item.status,
+        enrollmentStatus: item.enrollmentStatus ?? null,
         gradeNumeric: item.gradeNumeric,
         gradeLabel: item.gradeLabel,
         completedAt: item.completedAt,

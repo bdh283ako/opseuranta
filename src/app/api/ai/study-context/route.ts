@@ -20,6 +20,7 @@ export async function GET() {
           gradeNumeric: courses.gradeNumeric,
           gradeLabel: courses.gradeLabel,
           externalSource: courses.externalSource,
+          externalId: courses.externalId,
           isCreditTransfer: courses.isCreditTransfer,
         })
         .from(courses)
@@ -38,7 +39,7 @@ export async function GET() {
     );
 
     const activeCourses = rawCourses.filter((c) => {
-      if (c.status === "dropped") return false;
+      if (c.status === "dropped" || c.externalId === "ical:unassigned") return false;
       const code = normalizeCourseCode(c.courseCode);
       const archivedByPeppi = Boolean(
         c.externalSource === "moodle" &&

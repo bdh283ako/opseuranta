@@ -9,7 +9,15 @@ export interface ExternalCourseInput {
   name: string;
   institution?: string;
   credits: number;
-  status: "COMPLETED" | "RECOGNIZED" | "IN_PROGRESS" | "PLANNED";
+  status:
+    | "COMPLETED"
+    | "RECOGNIZED"
+    | "IN_PROGRESS"
+    | "PLANNED"
+    | "ENROLLED"
+    | "PENDING"
+    | "REJECTED";
+  enrollmentStatus?: string | null;
   gradeNumeric: number | null;
   gradeLabel: string | null;
   completedAt: string | null; // YYYY-MM-DD
@@ -33,6 +41,12 @@ function mapStatus(
       return { dbStatus: "in_progress", isCreditTransfer: false };
     case "PLANNED":
       return { dbStatus: "planned", isCreditTransfer: false };
+    case "ENROLLED":
+      return { dbStatus: "enrolled", isCreditTransfer: false };
+    case "PENDING":
+      return { dbStatus: "planned", isCreditTransfer: false };
+    case "REJECTED":
+      return { dbStatus: "dropped", isCreditTransfer: false };
   }
 }
 
@@ -65,6 +79,7 @@ export async function upsertExternalCourse(
         name: safeName,
         institution: input.institution ?? "Haaga-Helia",
         status: dbStatus,
+        enrollmentStatus: input.enrollmentStatus ?? undefined,
         isCreditTransfer,
         credits: input.credits.toFixed(1),
         gradeNumeric: input.gradeNumeric,
@@ -85,6 +100,7 @@ export async function upsertExternalCourse(
       name: safeName,
       institution: input.institution ?? "Haaga-Helia",
       status: dbStatus,
+      enrollmentStatus: input.enrollmentStatus ?? null,
       isCreditTransfer,
       credits: input.credits.toFixed(1),
       gradeNumeric: input.gradeNumeric,

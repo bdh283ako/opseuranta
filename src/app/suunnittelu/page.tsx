@@ -26,6 +26,7 @@ export default async function StudyPlannerPage() {
       status: courses.status,
       moduleName: degreeModules.name,
       externalSource: courses.externalSource,
+      externalId: courses.externalId,
       gradeNumeric: courses.gradeNumeric,
       gradeLabel: courses.gradeLabel,
       rawMetadata: courses.rawMetadata,
@@ -44,7 +45,9 @@ export default async function StudyPlannerPage() {
       .filter((c): c is string => Boolean(c))
   );
 
-  const initialCourses: TrackCourseInput[] = rows.map((c) => {
+  const initialCourses: TrackCourseInput[] = rows
+    .filter((c) => c.externalId !== "ical:unassigned")
+    .map((c) => {
     const code = normalizeCourseCode(c.courseCode);
     const archivedByPeppi = Boolean(
       c.externalSource === "moodle" &&

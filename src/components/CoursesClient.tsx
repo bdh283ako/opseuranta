@@ -359,6 +359,11 @@ export function CoursesClient({
                       <Lock className="h-3 w-3 opacity-60" />
                       {STATUS_LABELS[c.status] ?? c.status}
                     </span>
+                    {c.enrollmentStatus && (
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {c.enrollmentStatus}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-xs font-semibold text-slate-800">
                     {c.gradeLabel ?? (c.gradeNumeric !== null ? String(c.gradeNumeric) : "–")}
