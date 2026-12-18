@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { extractText } from "unpdf";
 import { db, externalSyncRuns } from "@/db";
 import { normalizeCourseCode } from "@/lib/connectors/event-canonicalizer";
 import { upsertExternalCourse } from "@/lib/connectors/course-upsert";
@@ -75,6 +76,13 @@ function parseGrade(text: string): {
     gradeLabel: null,
     passedWithoutGrade: false,
   };
+}
+
+export async function extractTextFromPdfBuffer(
+  data: Uint8Array
+): Promise<string> {
+  const { text } = await extractText(data, { mergePages: false });
+  return Array.isArray(text) ? text.join("\n") : String(text ?? "");
 }
 
 function isHeaderLine(line: string): boolean {
@@ -201,26 +209,157 @@ function parsePlainTextLine(line: string): PeppiTranscriptCourse | null {
   };
 }
 
+function isPdfStopLine(line: string): boolean {
+  const lower = line.toLowerCase();
+  return (
+    lower.includes("transcript of records (translation)") ||
+    lower.includes("studies credits grade date") ||
+    lower === "sisältyvyydet" ||
+    lower === "inclusions" ||
+    /^s\d+\s*=/.test(lower)
+  );
+}
+
+function isPdfMetadataOrHeaderLine(line: string): boolean {
+  const lower = line.toLowerCase();
+  if (
+    /^(opiskelija|henkilötunnus|opiskelijanumero|koulutus|koulutusluokitus|koulutusmuoto|suuntautuminen|laajuus|suoritettu|opinnot\s+laajuus|haaga-helia|ammattikorkeakoulu|opintosuoritusote|sivu\s+\d+\/\d+|opinnot jatkuvat)\b/i.test(
+      line
+    )
+  ) {
+    return true;
+  }
+  if (/^\d{1,2}\.\d{1,2}\.\d{4}\s*[—-]\s*\d{1,2}\.\d{1,2}\.\d{4}$/.test(line)) {
+    return true;
+  }
+  if (/^5\s*=\s*kiitettävä/i.test(lower)) {
+    return true;
+  }
+  if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(line)) {
+    return true;
+  }
+  const sectionTitles = [
+    "avainosaamiset",
+    "valmentavat opinnot",
+    "yhteiset avainosaamiset",
+    "avaimet opiskeluun ja työelämään",
+    "yhteinen osuus",
+    "valinnainen osuus",
+    "tutkinnon avainosaamiset",
+    "asiantuntijaosaamiset",
+    "it asiantuntijaosaamiset",
+    "suuntautuminen",
+    "ict ja liiketoiminta",
+    "täydentävä it asiantuntijaosaaminen",
+  ];
+  if (sectionTitles.some((t) => lower === t || lower.startsWith(`${t} `))) {
+    // Jos rivillä ei ole päivämäärää, se on osio-otsikko tai moduulisumma
+    if (!/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(line)) return true;
+  }
+  // Pelkkä "N op" ilman arvosanaa ja päivämäärää on moduulin summarivi
+  if (
+    /^\d+(?:[.,]\d+)?\s*op$/i.test(line) ||
+    (/\b\d+(?:[.,]\d+)?\s*op\b/i.test(line) &&
+      !/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(line) &&
+      !/\b([1-5]|H|M|Hyv|Hyväksytty)\b/i.test(line))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function parseHaagaHeliaPdfLine(
+  line: string
+): PeppiTranscriptCourse | null {
+  const m = line.match(
+    /^(.*?)(?:\s+(\d+(?:[.,]\d+)?)\s*op)?(?:\s+(s\d+))?\s+([1-5]|H|M|Hyv|Hyväksytty)\s+(\d{1,2}\.\d{1,2}\.\d{4})\s*$/i
+  );
+  if (!m) return null;
+
+  const rawName = (m[1] ?? "").trim();
+  const credits = m[2] ? Number(m[2].replace(",", ".")) : 0;
+  const inclusionRef = m[3];
+  const gradeToken = m[4];
+  const dateStr = m[5];
+
+  if (!Number.isFinite(credits) || credits < 0 || credits > 60) return null;
+
+  const code = normalizeCourseCode(rawName);
+  const cleanedName = sanitizeExternalText(
+    code
+      ? rawName.replace(new RegExp(`\\b${code}(?:-\\d{4})?\\b`, "gi"), " ")
+      : rawName,
+    200
+  );
+  if (!cleanedName || cleanedName.length < 3) return null;
+
+  const gradeInfo = parseGrade(gradeToken);
+  const completedAt = parseDateISO(dateStr);
+  const isRecognized =
+    Boolean(inclusionRef) ||
+    /hyväksiluku|hyväksiluettu|recognized|ahot/i.test(line);
+
+  return {
+    code,
+    name: cleanedName,
+    credits,
+    gradeNumeric: gradeInfo.gradeNumeric,
+    gradeLabel: gradeInfo.gradeLabel,
+    passedWithoutGrade: gradeInfo.passedWithoutGrade,
+    status: isRecognized ? "RECOGNIZED" : "COMPLETED",
+    completedAt,
+  };
+}
+
 export function parsePeppiTranscript(rawInput: string): PeppiTranscriptCourse[] {
   const piiFree = stripFinnishPii(rawInput);
   const lines = piiFree
     .split(/\r?\n/)
-    .map((l) => l.trim())
+    .map((l) => l.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim())
     .filter((l) => l.length > 0 && !isHeaderLine(l));
 
   const parsed: PeppiTranscriptCourse[] = [];
   const seenKeys = new Set<string>();
+  let pendingNameParts: string[] = [];
 
   for (const line of lines) {
+    if (isPdfStopLine(line)) {
+      break;
+    }
+
     let item: PeppiTranscriptCourse | null = null;
     if (line.includes("\t")) {
+      pendingNameParts = [];
       item = parseDelimitedLine(line, "\t");
     } else if (line.includes(";")) {
+      pendingNameParts = [];
       item = parseDelimitedLine(line, ";");
     } else if (line.includes(",")) {
+      pendingNameParts = [];
       item = parseDelimitedLine(line, ",");
     } else {
-      item = parsePlainTextLine(line);
+      if (isPdfMetadataOrHeaderLine(line)) {
+        pendingNameParts = [];
+        continue;
+      }
+
+      const candidate =
+        pendingNameParts.length > 0
+          ? `${pendingNameParts.join(" ")} ${line}`
+          : line;
+
+      item = parseHaagaHeliaPdfLine(candidate);
+      if (item) {
+        pendingNameParts = [];
+      } else if (!/\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(line)) {
+        // Todennäköisesti monirivisen kurssinimen alkuosa
+        pendingNameParts.push(line);
+        if (pendingNameParts.length > 3) pendingNameParts.shift();
+        continue;
+      } else {
+        pendingNameParts = [];
+        item = parsePlainTextLine(candidate);
+      }
     }
 
     if (!item) continue;

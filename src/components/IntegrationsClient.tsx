@@ -44,6 +44,7 @@ export function IntegrationsClient({
   const router = useRouter();
   const [runningId, setRunningId] = useState<string | null>(null);
   const [peppiText, setPeppiText] = useState("");
+  const [peppiPdfFile, setPeppiPdfFile] = useState<File | null>(null);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   async function triggerSync(connectorId: string) {
@@ -228,21 +229,32 @@ export function IntegrationsClient({
 
           async function handlePeppiImport(e: React.FormEvent) {
     e.preventDefault();
-    if (!peppiText.trim()) return;
+    if (!peppiPdfFile && !peppiText.trim()) return;
     setRunningId("peppi_transcript");
     setMsg(null);
     try {
-      const res = await fetch("/api/sync/peppi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: peppiText }),
-      });
+      let res: Response;
+      if (peppiPdfFile) {
+        const formData = new FormData();
+        formData.append("file", peppiPdfFile);
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: peppiText }),
+        });
+      }
       const data = await res.json();
       if (!res.ok) {
         setMsg({ type: "err", text: data.error ?? "Peppi-tuonti epäonnistui." });
         return;
       }
       setPeppiText("");
+      setPeppiPdfFile(null);
       setMsg({
         type: "ok",
         text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${data.result?.coursesInserted ?? 0} uutta, ${data.result?.coursesUpdated ?? 0} päivitetty).`,
@@ -258,8 +270,14 @@ export function IntegrationsClient({
   async function handlePeppiFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setPeppiText(text);
+    if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
+      setPeppiPdfFile(file);
+      setPeppiText("");
+    } else {
+      setPeppiPdfFile(null);
+      const text = await file.text();
+      setPeppiText(text);
+    }
   }
 
   return (
@@ -309,23 +327,36 @@ export function IntegrationsClient({
 
               {isPeppi && (
                 <form onSubmit={handlePeppiImport} className="mt-4 border-t border-slate-100 pt-3 space-y-2">
-                  <textarea
-                    rows={3}
-                    placeholder="Liitä Peppi-suoritusotteen rivit (CSV, TSV tai teksti)..."
-                    value={peppiText}
-                    onChange={(e) => setPeppiText(e.target.value)}
-                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
-                  />
+                  {peppiPdfFile ? (
+                    <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs text-emerald-900">
+                      <span className="truncate font-medium">{peppiPdfFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPeppiPdfFile(null)}
+                        className="ml-2 text-[11px] font-medium text-emerald-700 hover:underline"
+                      >
+                        Poista
+                      </button>
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={3}
+                      placeholder="Liitä Peppi-suoritusotteen rivit (CSV, TSV, teksti) tai valitse PDF alta..."
+                      value={peppiText}
+                      onChange={(e) => setPeppiText(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+                    />
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <input
                       type="file"
-                      accept=".csv,.txt,.tsv"
+                      accept=".pdf,.csv,.txt,.tsv"
                       onChange={handlePeppiFile}
                       className="text-[11px] text-slate-600"
                     />
                     <button
                       type="submit"
-                      disabled={runningId !== null || !peppiText.trim()}
+                      disabled={runningId !== null || (!peppiPdfFile && !peppiText.trim())}
                       className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                       <RefreshCw

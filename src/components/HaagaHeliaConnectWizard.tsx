@@ -33,6 +33,7 @@ export function HaagaHeliaConnectWizard({
   const [lukkariUrl, setLukkariUrl] = useState("");
   const [moodleIcalUrl, setMoodleIcalUrl] = useState("");
   const [peppiText, setPeppiText] = useState("");
+  const [peppiPdfFile, setPeppiPdfFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -72,21 +73,32 @@ export function HaagaHeliaConnectWizard({
 
   async function submitPeppi(e: React.FormEvent) {
     e.preventDefault();
-    if (!peppiText.trim()) return;
+    if (!peppiPdfFile && !peppiText.trim()) return;
     setBusy("peppi");
     setStatus(null);
     try {
-      const res = await fetch("/api/sync/peppi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: peppiText }),
-      });
+      let res: Response;
+      if (peppiPdfFile) {
+        const formData = new FormData();
+        formData.append("file", peppiPdfFile);
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/sync/peppi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: peppiText }),
+        });
+      }
       const data = await res.json();
       if (!res.ok) {
         setStatus({ type: "err", text: data.error ?? "Peppi-tuonti epäonnistui." });
         return;
       }
       setPeppiText("");
+      setPeppiPdfFile(null);
       setStatus({
         type: "ok",
         text: `Peppi-suoritusote tuotu: ${data.result?.coursesParsed ?? 0} kurssia (${
@@ -104,7 +116,13 @@ export function HaagaHeliaConnectWizard({
   async function handlePeppiFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setPeppiText(await file.text());
+    if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
+      setPeppiPdfFile(file);
+      setPeppiText("");
+    } else {
+      setPeppiPdfFile(null);
+      setPeppiText(await file.text());
+    }
   }
 
   return (
@@ -209,29 +227,42 @@ export function HaagaHeliaConnectWizard({
               </a>
             </div>
             <p className="text-xs text-slate-600">
-              Viralliset opintopisteet, arvosanat ja hyväksiluvut (CSV/TSV/teksti). HETU ja
-              osoitetiedot poistetaan automaattisesti ennen tallennusta.
+              Viralliset opintopisteet, arvosanat ja hyväksiluvut (suora PDF-suoritusote tai CSV/TSV/teksti).
+              PDF puretaan vain muistissa, ja HETU sekä osoitetiedot poistetaan automaattisesti ennen tallennusta.
             </p>
           </div>
 
           <form onSubmit={submitPeppi} className="mt-4 space-y-2 border-t border-slate-100 pt-3">
-            <textarea
-              rows={2}
-              placeholder="Liitä Peppi-suoritusote..."
-              value={peppiText}
-              onChange={(e) => setPeppiText(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-            />
+            {peppiPdfFile ? (
+              <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs text-emerald-900">
+                <span className="truncate font-medium">{peppiPdfFile.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setPeppiPdfFile(null)}
+                  className="ml-2 text-[11px] font-medium text-emerald-700 hover:underline"
+                >
+                  Poista
+                </button>
+              </div>
+            ) : (
+              <textarea
+                rows={2}
+                placeholder="Liitä Peppi-suoritusote tai valitse PDF alta..."
+                value={peppiText}
+                onChange={(e) => setPeppiText(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            )}
             <div className="flex items-center justify-between gap-2">
               <input
                 type="file"
-                accept=".csv,.tsv,.txt"
+                accept=".pdf,.csv,.tsv,.txt"
                 onChange={handlePeppiFile}
-                className="text-[11px] text-slate-600 max-w-[140px]"
+                className="text-[11px] text-slate-600 max-w-[160px]"
               />
               <button
                 type="submit"
-                disabled={busy !== null || !peppiText.trim()}
+                disabled={busy !== null || (!peppiPdfFile && !peppiText.trim())}
                 className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${busy === "peppi" ? "animate-spin" : ""}`} />
