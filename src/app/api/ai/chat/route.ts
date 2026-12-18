@@ -55,10 +55,11 @@ export async function POST(req: Request) {
         : LISTENING_SYSTEM_PROMPT;
 
     const contents = parsed.messages.map((m, idx) => {
+      const safeContent = stripFinnishPii(m.content);
       const text =
         idx === 0 && safeContext
-          ? `[Käyttäjän paikallinen opintokonteksti]\n${safeContext}\n\n[Viesti]\n${m.content}`
-          : m.content;
+          ? `[Käyttäjän paikallinen opintokonteksti]\n${safeContext}\n\n[Viesti]\n${safeContent}`
+          : safeContent;
       return {
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text }],

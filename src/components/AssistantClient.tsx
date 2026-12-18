@@ -12,6 +12,7 @@ import {
   UserCheck,
   CheckCircle2,
   AlertCircle,
+  BookOpen,
 } from "lucide-react";
 
 interface ChatMessage {
@@ -34,6 +35,7 @@ export function AssistantClient() {
   const [contextSummary, setContextSummary] = useState("");
   const [contextFileName, setContextFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadingStudyContext, setLoadingStudyContext] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Discreet support drawer & opt-in moderator handoff
@@ -134,6 +136,27 @@ export function AssistantClient() {
     setContextFileName(file.name);
   }
 
+  async function handleAttachStudySummary() {
+    setLoadingStudyContext(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/study-context", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setError(data.error ?? "Opintoyhteenvedon haku epäonnistui.");
+        return;
+      }
+      setContextSummary(data.summary);
+      setContextFileName(
+        `Oma opintoyhteenveto (${data.courseCount} kurssia, ${data.completedCredits} op · ei wellbeing)`
+      );
+    } catch {
+      setError("Yhteysvirhe opintoyhteenvedon haussa.");
+    } finally {
+      setLoadingStudyContext(false);
+    }
+  }
+
   async function handlePrepareTopic() {
     setShowHandoff(true);
     setHandoffMsg(null);
@@ -202,6 +225,17 @@ export function AssistantClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleAttachStudySummary}
+            disabled={loadingStudyContext}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            {loadingStudyContext
+              ? "Haetaan..."
+              : "Liitä oma opintoyhteenveto (ei wellbeing)"}
+          </button>
           <a
             href="/api/templates/excel"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
