@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   SESSION_COOKIE_NAME,
   isAnyAuthConfigured,
+  isEmailAllowed,
   verifySessionToken,
 } from "@/lib/auth/session";
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(
     {
-      authenticated: Boolean(session),
+      authenticated: Boolean(session && isEmailAllowed(session.email)),
       authRequired,
     },
     { headers: { "Cache-Control": "no-store" } }

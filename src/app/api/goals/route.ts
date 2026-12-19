@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guard";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, studyGoals } from "@/db";
@@ -12,11 +13,15 @@ const updateGoalSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   const rows = await db.select().from(studyGoals);
   return NextResponse.json({ goal: rows[0] ?? null });
 }
 
 export async function PATCH(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   try {
     const body = await req.json();
     const parsed = updateGoalSchema.parse(body);

@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  requireAuth,
+} from "@/lib/auth/guard";
+import {
   previewIcalFeedDiff,
   syncAllConfiguredIcalFeeds,
   syncIcalFeed,
@@ -39,6 +45,16 @@ function assertSafeHttpsFeedUrl(raw: string): string {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const rl = checkRateLimit(
+    `sync-ical:${auth.session.email}:${getClientIp(req)}`,
+    15,
+    5 * 60 * 1000
+  );
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   let target: "all" | IcalFeedTarget = "all";
   let feedUrl: string | undefined;
   let mode: "preview" | "apply" = "apply";

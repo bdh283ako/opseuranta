@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { db, dailyCheckins, moodEntries } from "@/db";
+import { requireAuth } from "@/lib/auth/guard";
 
 const WELLBEING_HEADERS = {
   "Cache-Control": "no-store, private, max-age=0",
@@ -25,6 +26,9 @@ const createWellbeingSchema = z.object({
 });
 
 export async function GET(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   if (!isUnlocked(req)) {
     return NextResponse.json(
       { error: "Yksityisyystila lukittu. Avaa lukitus nähdäksesi hyvinvointidatan." },
@@ -44,6 +48,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   if (!isUnlocked(req)) {
     return NextResponse.json(
       { error: "Yksityisyystila lukittu." },

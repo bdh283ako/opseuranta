@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, courses, degreeModules } from "@/db";
+import { requireAuth } from "@/lib/auth/guard";
 
 const createCourseSchema = z.object({
   courseCode: z.string().nullable().optional(),
@@ -35,6 +36,9 @@ const patchCourseSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   const rows = await db
     .select({
       id: courses.id,
@@ -67,6 +71,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json();
     const parsed = createCourseSchema.parse(body);
@@ -101,6 +108,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json();
     const parsed = patchCourseSchema.parse(body);

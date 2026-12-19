@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guard";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, moderationTopics, verifiedModerators } from "@/db";
@@ -18,6 +19,8 @@ const createTopicSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   const [moderators, topics] = await Promise.all([
     db
       .select({
@@ -42,6 +45,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   try {
     const body = await req.json();
     const parsed = createTopicSchema.parse(body);

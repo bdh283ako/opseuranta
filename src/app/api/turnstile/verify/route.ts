@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/auth/guard";
+import {
   HUMAN_COOKIE_NAME,
   createHumanToken,
   verifyTurnstileSiteverify,
 } from "@/lib/auth/turnstile";
 
 export async function POST(req: Request) {
+  const clientIp = getClientIp(req);
+  const rl = checkRateLimit(`turnstile:${clientIp}`, 20, 5 * 60 * 1000);
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   let token = "";
   try {
     const body = (await req.json()) as { token?: unknown };
@@ -19,10 +28,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const remoteip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
-
-  const result = await verifyTurnstileSiteverify(token, remoteip);
+  const result = await verifyTurnstileSiteverify(token, clientIp);
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: "Inhimillinen vahvistus epäonnistui. Yritä uudelleen." },

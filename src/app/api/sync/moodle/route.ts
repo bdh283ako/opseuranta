@@ -1,8 +1,23 @@
 import { NextResponse } from "next/server";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  requireAuth,
+} from "@/lib/auth/guard";
 import { syncMoodleRest } from "@/lib/connectors/moodle-rest";
 import { redactSecrets } from "@/lib/privacy-guard";
 
-export async function POST() {
+export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const rl = checkRateLimit(
+    `sync-moodle:${auth.session.email}:${getClientIp(req)}`,
+    15,
+    5 * 60 * 1000
+  );
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
   if (!process.env.MOODLE_BASE_URL?.trim() || !process.env.MOODLE_WS_TOKEN?.trim()) {
     return NextResponse.json(
       {

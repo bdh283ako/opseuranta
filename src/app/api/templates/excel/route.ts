@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guard";
 import ExcelJS from "exceljs";
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   const wb = new ExcelJS.Workbook();
   wb.creator = "Opseuranta";
 

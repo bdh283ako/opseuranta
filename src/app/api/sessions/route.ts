@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, studySessions, courses } from "@/db";
+import { requireAuth } from "@/lib/auth/guard";
 
 const createSessionSchema = z.object({
   studyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -15,6 +16,9 @@ const createSessionSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   const rows = await db
     .select({
       id: studySessions.id,
@@ -38,6 +42,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json();
     const parsed = createSessionSchema.parse(body);

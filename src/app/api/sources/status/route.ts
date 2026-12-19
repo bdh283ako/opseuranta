@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guard";
 import { db, courses, courseAssessments } from "@/db";
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
   const [allCourses, allAssessments] = await Promise.all([
     db.select({ externalSource: courses.externalSource }).from(courses),
     db

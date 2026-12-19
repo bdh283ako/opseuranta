@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  requireAuth,
+} from "@/lib/auth/guard";
+import {
   getRawImportOverwriteSummary,
   importRawExcelFromBuffer,
 } from "@/lib/importers/excel-raw-importer";
@@ -7,6 +13,16 @@ import {
 const MAX_EXCEL_BYTES = 15 * 1024 * 1024; // 15 MB
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const rl = checkRateLimit(
+    `import-raw:${auth.session.email}:${getClientIp(req)}`,
+    10,
+    5 * 60 * 1000
+  );
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   try {
     const contentType = req.headers.get("content-type") ?? "";
     if (!contentType.includes("multipart/form-data")) {

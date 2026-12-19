@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth/guard";
 import { asc } from "drizzle-orm";
 import { db, courses, studyGoals } from "@/db";
 import { normalizeCourseCode } from "@/lib/connectors/event-canonicalizer";
@@ -8,6 +9,9 @@ import { redactSecrets, stripFinnishPii } from "@/lib/privacy-guard";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
   try {
     const [rawCourses, goalsList] = await Promise.all([
       db

@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { redactSecrets, stripFinnishPii } from "@/lib/privacy-guard";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  requireAuth,
+} from "@/lib/auth/guard";
 
 const chatSchema = z.object({
   messages: z
@@ -29,6 +35,16 @@ Palauta PELKKÄ JSON-objekti muodossa:
 {"title":"lyhyt otsikko ilman henkilötietoja","category":"HOPS | Opinnäytetyö | Ristiinopiskelu | Aikataulu | Tuki / Jaksaminen","summary":"1-2 neutraalia lausetta ilman henkilönimiä, HETU:a tai yksityiskohtaisia lainauksia"}`;
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const rl = checkRateLimit(
+    `ai-chat:${auth.session.email}:${getClientIp(req)}`,
+    20,
+    5 * 60 * 1000
+  );
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(

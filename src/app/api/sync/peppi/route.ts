@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+  requireAuth,
+} from "@/lib/auth/guard";
 import { z } from "zod";
 import {
   extractTextFromPdfBuffer,
@@ -19,6 +25,16 @@ const peppiPayloadSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const rl = checkRateLimit(
+    `sync-peppi:${auth.session.email}:${getClientIp(req)}`,
+    15,
+    5 * 60 * 1000
+  );
+  if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
   try {
     const contentType = req.headers.get("content-type") ?? "";
     let rawContent = "";
