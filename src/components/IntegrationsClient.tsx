@@ -231,6 +231,8 @@ export function IntegrationsClient({
 
       {msg && (
         <div
+          role="status"
+          aria-live="polite"
           className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${
             msg.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -478,7 +480,7 @@ export function IntegrationsClient({
                       placeholder="Liitä Peppi-suoritusotteen rivit (CSV, TSV, teksti) tai valitse PDF alta..."
                       value={peppiText}
                       onChange={(e) => setPeppiText(e.target.value)}
-                      className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+                      className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-base sm:text-xs"
                     />
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2">

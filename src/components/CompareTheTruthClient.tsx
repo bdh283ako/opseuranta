@@ -304,8 +304,81 @@ export function CompareTheTruthClient({
         </div>
       </div>
 
-      {/* Comparison Table */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+      {/* Mobile Comparison Cards */}
+      <div className="space-y-3 md:hidden">
+        {filteredRows.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+            Ei hakuehtoja vastaavia rivejä.
+          </div>
+        ) : (
+          filteredRows.map((row) => (
+            <article
+              key={row.key}
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm text-slate-900">
+                    {row.displayName}
+                  </div>
+                  <div className="text-xs font-mono text-slate-500">
+                    {row.courseCode ?? "Ei koodia"}
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                    STATUS_BADGE[row.comparisonStatus]
+                  }`}
+                >
+                  {row.comparisonStatus}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 text-xs">
+                <div className="rounded-lg bg-slate-50 p-2.5">
+                  <div className="font-semibold text-slate-600 mb-0.5">RAW (Excel)</div>
+                  {row.raw ? (
+                    <div className="text-slate-800 tabular-nums">
+                      {row.raw.credits} op · {row.raw.status} · Arvosana:{" "}
+                      {row.raw.gradeLabel ?? "–"}
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">–</span>
+                  )}
+                </div>
+                <div className="rounded-lg bg-slate-50 p-2.5">
+                  <div className="font-semibold text-slate-600 mb-0.5">
+                    Rajapinta / Muu lähde
+                  </div>
+                  {row.external ? (
+                    <div className="text-slate-800 tabular-nums">
+                      {row.external.credits} op · {row.external.status} · Arvosana:{" "}
+                      {row.external.gradeLabel ?? "–"} ({row.externalSources.join(", ")})
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">–</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-600">
+                {row.discrepancyReasons.length > 0 ? (
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {row.discrepancyReasons.map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-emerald-700">Tiedot täsmäävät.</span>
+                )}
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Comparison Table */}
+      <div className="hidden md:block rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
