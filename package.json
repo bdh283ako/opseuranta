@@ -19,7 +19,7 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@google/genai": "^3.11.0",
+    "@google/genai": "^3.11.1",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "clsx": "^2.1.1",
