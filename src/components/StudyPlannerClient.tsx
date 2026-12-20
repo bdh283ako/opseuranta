@@ -237,7 +237,7 @@ export function StudyPlannerClient({
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="text-xs text-slate-500">Keskiarvo (KA · 1–5)</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">
+            <span className="text-2xl font-bold text-slate-900 tabular-nums">
               {scenarioStats.gpa !== null ? scenarioStats.gpa.toFixed(2) : "—"}
             </span>
             {gpaDelta !== null && gpaDelta !== 0 && (
@@ -256,7 +256,7 @@ export function StudyPlannerClient({
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="text-xs text-slate-500">Suoritetut opintopisteet</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">
+            <span className="text-2xl font-bold text-slate-900 tabular-nums">
               {scenarioStats.completedCredits} op
             </span>
             {creditsDelta !== 0 && (
@@ -542,7 +542,81 @@ export function StudyPlannerClient({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-slate-100 md:hidden">
+          {filteredCourses.map((c) => {
+            const origGrade =
+              c.gradeLabel ??
+              (c.gradeNumeric !== null && c.gradeNumeric !== undefined
+                ? String(c.gradeNumeric)
+                : "—");
+            return (
+              <div
+                key={c.id}
+                className={`p-4 space-y-2.5 ${c.excluded ? "bg-slate-50/50 opacity-50" : ""}`}
+              >
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={!excludedIds[c.id]}
+                    onChange={(e) =>
+                      setExcludedIds((prev) => ({
+                        ...prev,
+                        [c.id]: !e.target.checked,
+                      }))
+                    }
+                    aria-label={`Sisällytä ${c.name} skenaarioon`}
+                    className="mt-1 h-4 w-4 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-slate-900">{c.name}</div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      {c.courseCode || "—"} · {c.credits} op · Nykyinen: {origGrade}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={gradeOverrides[c.id] ?? ""}
+                    onChange={(e) =>
+                      setGradeOverrides((prev) => ({
+                        ...prev,
+                        [c.id]: e.target.value,
+                      }))
+                    }
+                    aria-label={`Skenaarioarvosana kurssille ${c.name}`}
+                    className="min-h-10 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-base sm:text-xs text-slate-700"
+                  >
+                    <option value="">Uusinta: Ennallaan</option>
+                    <option value="5">Arvosana 5</option>
+                    <option value="4">Arvosana 4</option>
+                    <option value="3">Arvosana 3</option>
+                    <option value="2">Arvosana 2</option>
+                    <option value="1">Arvosana 1</option>
+                    <option value="H">H</option>
+                  </select>
+                  <select
+                    value={overrides[c.id] ?? c.track}
+                    onChange={(e) =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        [c.id]: e.target.value as StudyTrack,
+                      }))
+                    }
+                    aria-label={`Simuloi kurssin ${c.name} polku`}
+                    className="min-h-10 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-base sm:text-xs text-slate-700"
+                  >
+                    <option value="software">Ohjelmistokehitys</option>
+                    <option value="digital">Digitaaliset palvelut</option>
+                    <option value="shared">Yhteinen silta</option>
+                    <option value="other">Muu</option>
+                  </select>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-600">
               <tr>

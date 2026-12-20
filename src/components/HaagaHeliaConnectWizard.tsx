@@ -290,6 +290,8 @@ export function HaagaHeliaConnectWizard({
 
       {status && (
         <div
+          role="status"
+          aria-live="polite"
           className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${
             status.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-800"

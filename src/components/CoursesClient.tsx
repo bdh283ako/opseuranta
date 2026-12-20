@@ -143,7 +143,8 @@ export function CoursesClient({
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          aria-expanded={showAdd}
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
         >
           <Plus className="h-4 w-4" />
           Lisää kurssi
@@ -318,8 +319,46 @@ export function CoursesClient({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+      {/* Mobile cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((c) => (
+          <article
+            key={c.id}
+            className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-2"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold text-sm text-slate-900">{c.name}</div>
+                <div className="text-xs text-slate-500">
+                  {c.courseCode ?? "–"} · {c.institution}
+                </div>
+              </div>
+              <span className="shrink-0 font-bold text-sm text-slate-900 tabular-nums">
+                {Number(c.credits)} op
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  STATUS_COLORS[c.status] ?? "bg-slate-100 text-slate-700"
+                }`}
+              >
+                <Lock className="h-3 w-3 opacity-60" />
+                {STATUS_LABELS[c.status] ?? c.status}
+              </span>
+              <span className="text-xs font-semibold text-slate-800 tabular-nums">
+                Arvosana: {c.gradeLabel ?? (c.gradeNumeric !== null ? String(c.gradeNumeric) : "–")}
+              </span>
+            </div>
+            {c.enrollmentStatus && (
+              <div className="text-xs text-slate-500">{c.enrollmentStatus}</div>
+            )}
+          </article>
+        ))}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">

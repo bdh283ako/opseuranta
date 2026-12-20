@@ -82,12 +82,12 @@ export function DashboardClient({
 
   const comparisonChartData = [
     {
-      name: `Oma tahti (${paceForecast.ownHoursPerCredit} h/op, +${bufferPct}%)`,
+      name: `Oma tahti`,
       Tunnit: ownRemainingWithBuffer,
       Viikkotahti: ownWeeklyHours,
     },
     {
-      name: `Virallinen (${paceForecast.officialHoursPerCredit} h/op)`,
+      name: `Virallinen 27 h/op`,
       Tunnit: paceForecast.officialRemainingHours,
       Viikkotahti: officialWeeklyHours,
     },
@@ -224,7 +224,7 @@ export function DashboardClient({
 
       {/* Interactive Pace Forecast + HOPS Modules */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
@@ -245,7 +245,7 @@ export function DashboardClient({
                 max={100}
                 value={bufferPct}
                 onChange={(e) => setBufferPct(Number(e.target.value) || 0)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm font-medium text-slate-900 tabular-nums"
               />
             </label>
             <label className="text-xs text-slate-600">
@@ -254,7 +254,7 @@ export function DashboardClient({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm font-medium text-slate-900 tabular-nums"
               />
             </label>
             <label className="text-xs text-slate-600">
@@ -262,7 +262,7 @@ export function DashboardClient({
               <select
                 value={thesisModel}
                 onChange={(e) => setThesisModel(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium text-slate-900"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-base sm:text-sm font-medium text-slate-900"
               >
                 <option value="new_10_plus_5op">Uusi 10 + 5 op</option>
                 <option value="legacy_15op">Nykyinen 15 op</option>
@@ -292,17 +292,17 @@ export function DashboardClient({
             </button>
           </div>
           {savedMsg && (
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-700">
+            <p role="status" aria-live="polite" className="mt-1.5 flex items-center gap-1 text-xs text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
             </p>
           )}
 
-          <div className="mt-4 h-56 w-full">
+          <div className="mt-4 h-56 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={comparisonChartData} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={comparisonChartData} layout="vertical" margin={{ left: 4, right: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis type="number" tick={{ fontSize: 12 }} />
-                <YAxis dataKey="name" type="category" width={160} tick={{ fontSize: 11 }} />
+                <YAxis dataKey="name" type="category" width={110} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Bar dataKey="Tunnit" fill="#4f46e5" radius={[0, 6, 6, 0]} />
               </BarChart>
@@ -311,7 +311,7 @@ export function DashboardClient({
         </section>
 
         {/* HOPS Modules */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
           <h2 className="text-base font-semibold text-slate-900">HOPS-opintokokonaisuudet</h2>
           <p className="text-xs text-slate-500">
             Suoritettu (tummempi) + suunniteltu (vaaleampi) suhteessa tavoitteeseen

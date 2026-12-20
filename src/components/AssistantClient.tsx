@@ -246,7 +246,8 @@ export function AssistantClient() {
           <button
             type="button"
             onClick={() => setShowSupport((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            aria-expanded={showSupport}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <LifeBuoy className="h-3.5 w-3.5 text-sky-600" />
             Tukitahot
@@ -284,7 +285,7 @@ export function AssistantClient() {
 
       {/* Chat Box */}
       <section className="rounded-xl border border-slate-200 bg-white shadow-xs flex flex-col">
-        <div className="p-4 space-y-3 min-h-[280px] max-h-[460px] overflow-y-auto">
+        <div className="p-4 space-y-3 min-h-[280px] max-h-[460px] overflow-y-auto overscroll-contain">
           {messages.length === 0 ? (
             <div className="text-sm text-slate-400 py-10 text-center">
               Voit kirjoittaa vapaasti opiskelusta, aikatauluista tai jaksamisesta — tai liittää
