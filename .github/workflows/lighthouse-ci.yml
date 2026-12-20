@@ -18,6 +18,10 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+  issues: write
+
 concurrency:
   group: lighthouse-${{ github.ref }}
   cancel-in-progress: true
@@ -71,7 +75,7 @@ jobs:
       - name: Build Next.js app
         run: npm run build
 
-      - name: Start server and run Lighthouse CI
+      - name: Start server and run Lighthouse CI (mobile + desktop)
         run: |
           npm run start -- -p 3000 -H 127.0.0.1 &
           SERVER_PID=$!
@@ -85,17 +89,41 @@ jobs:
           done
 
           HEADERS_JSON="$(node scripts/lhci-session-header.mjs)"
+
           npx --yes @lhci/cli@0.15.x autorun \
             --config=./lighthouserc.json \
             --collect.settings.extraHeaders="$HEADERS_JSON"
 
-      - name: Upload Lighthouse reports
+          npx --yes @lhci/cli@0.15.x autorun \
+            --config=./lighthouserc.json \
+            --collect.settings.preset=desktop \
+            --collect.settings.extraHeaders="$HEADERS_JSON" \
+            --upload.outputDir=.lighthouseci-desktop
+
+      - name: Upload Lighthouse mobile reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lighthouse-app-reports
+          name: lighthouse-mobile-reports
           path: .lighthouseci
           retention-days: 30
+
+      - name: Upload Lighthouse desktop reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-desktop-reports
+          path: .lighthouseci-desktop
+          retention-days: 30
+
+      - name: Open GitHub issue on scheduled regression
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Lighthouse CI -regressio (ajastettu tarkistus)" \
+            --body "Ajastettu Lighthouse CI -tarkistus epäonnistui. Tarkista ajon lokit ja raporttiartefaktit: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   lighthouse-prod-edge:
     name: Lighthouse Production Edge (/login)
