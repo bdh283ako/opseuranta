@@ -59,7 +59,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -107,6 +107,7 @@ jobs:
           name: lighthouse-mobile-reports
           path: .lighthouseci
           retention-days: 30
+          if-no-files-found: ignore
 
       - name: Upload Lighthouse desktop reports
         if: always()
@@ -115,6 +116,7 @@ jobs:
           name: lighthouse-desktop-reports
           path: .lighthouseci-desktop
           retention-days: 30
+          if-no-files-found: ignore
 
       - name: Open GitHub issue on scheduled regression
         if: failure() && github.event_name == 'schedule'
@@ -135,7 +137,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Audit production /login edge
         run: |
@@ -151,3 +153,4 @@ jobs:
           name: lighthouse-prod-edge-report
           path: .lighthouseci
           retention-days: 30
+          if-no-files-found: ignore

@@ -10,7 +10,9 @@
         "http://127.0.0.1:3000/ajankaytto",
         "http://127.0.0.1:3000/comparethetruth",
         "http://127.0.0.1:3000/apuri",
-        "http://127.0.0.1:3000/integraatiot"
+        "http://127.0.0.1:3000/tooling",
+        "http://127.0.0.1:3000/integraatiot",
+        "http://127.0.0.1:3000/tooling"
       ],
       "settings": {
         "chromeFlags": "--no-sandbox --disable-dev-shm-usage"
