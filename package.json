@@ -23,7 +23,7 @@
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.41.0",
+    "drizzle-orm": "^0.45.2",
     "exceljs": "^4.4.0",
     "jose": "^6.3.1",
     "lucide-react": "^0.475.0",
