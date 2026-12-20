@@ -71,6 +71,14 @@ export default async function LoginPage({
             yhteen näkymään. Hyvinvointitiedot pysyvät eristetyssä{" "}
             <code>wellbeing</code>-skeemassa, ja pääsy on rajattu kutsutuille testaajille.
           </p>
+          <p className="pt-1">
+            <a
+              href="/tooling"
+              className="font-semibold text-indigo-700 hover:text-indigo-800 hover:underline"
+            >
+              Tutustu julkiseen Vibekoodaus, AMK-edut &amp; EU-suvereniteetti -osioon →
+            </a>
+          </p>
         </div>
 
         <LoginGateClient

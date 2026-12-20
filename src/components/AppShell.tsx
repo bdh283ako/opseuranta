@@ -12,6 +12,7 @@ import {
   Compass,
   MessageCircle,
   Scale,
+  Sparkles,
   Lock,
   Unlock,
   GraduationCap,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/comparethetruth", label: "Vertailu", icon: GitCompareArrows },
   { href: "/aloitus", label: "Kytke lähteet", icon: Compass },
   { href: "/apuri", label: "Apuri", icon: MessageCircle },
+  { href: "/tooling", label: "Tooling", icon: Sparkles },
   { href: "/integraatiot", label: "Tietolähteet", icon: Database },
 ];
 

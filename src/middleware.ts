@@ -13,6 +13,7 @@ import {
 
 const TURNSTILE_PUBLIC_PATHS = new Set([
   "/login",
+  "/tooling",
   "/robots.txt",
   "/api/turnstile/verify",
   "/api/auth/google/callback",
@@ -94,7 +95,7 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  if (pathname === "/login" || pathname.startsWith("/api/auth/")) {
+  if (pathname === "/login" || pathname === "/tooling" || pathname.startsWith("/api/auth/")) {
     return NextResponse.next();
   }
 

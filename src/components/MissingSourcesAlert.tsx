@@ -10,6 +10,10 @@ export function MissingSourcesAlert() {
   const [missingSources, setMissingSources] = useState<string[]>([]);
 
   useEffect(() => {
+    if (pathname === "/login" || pathname === "/tooling") {
+      setMissingSources([]);
+      return;
+    }
     let active = true;
     fetch("/api/sources/status", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
