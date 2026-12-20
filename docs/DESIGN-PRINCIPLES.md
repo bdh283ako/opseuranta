@@ -47,3 +47,8 @@ Sääntö: `.agents/rules/modern-web-ui-standards.md` (`trigger: always_on`).
 - **Selainkohtainen muisti:** Keskustelu pysyy vain selaimen `sessionStorage`-muistissa (`Cache-Control: no-store`).
 - **Valinnainen opintoyhteenveto (opt-in):** Käyttäjä voi itse klikata *"Liitä oma opintoyhteenveto (ei wellbeing)"* (`GET /api/ai/study-context`), ja `stripFinnishPii()` ajetaan myös jokaiselle yksittäiselle chat-viestille ennen Gemini API -kutsua.
 - **Otsikkotasoinen moderoijajatko:** Mahdollinen jatkoyhteys varmistettuun moderoijaan lähettää vain käyttäjän hyväksymän henkilötiedottoman tiivistelmän.
+
+## 7. Automaattinen auditointi (Lighthouse CI & ajastus)
+- **Takaportiton CI-auditointi (`.github/workflows/lighthouse-ci.yml`, `lighthouserc.json`):** GitHub Actions ajaa sovelluksen tyhjällä PostgreSQL 17 -testikannalla ja kirjautuu sisään kertakäyttöisellä HS256 CI-istuntotokenilla (`scripts/lhci-session-header.mjs`) ilman ohitusreittejä tuotantokoodissa.
+- **Mobiilibudjetit:** Accessibility ≥ `0.90` (`error`), CLS ≤ `0.1` (`error`), Best Practices ≥ `0.90` (`warn`), Performance ≥ `0.75` (`warn`), LCP ≤ `3000 ms` (`warn`).
+- **Ajastus:** Pyörii koodimuutosten (`push` / `pull_request`), viikoittaisen ajastuksen (`cron: "0 6 * * 1"`) sekä manuaalisen käynnistyksen (`workflow_dispatch`) yhteydessä. Ajastettu ja manuaalinen ajo auditoi lisäksi tuotannon ulkoreunan (`https://opseuranta.anakana.fi/login`) sekä ajaa `modern-web-guidance legacy-scan`.

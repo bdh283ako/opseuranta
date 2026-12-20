@@ -13,6 +13,7 @@
 
 # production
 /build
+/.lighthouseci/
 
 # misc
 .DS_Store

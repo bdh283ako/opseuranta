@@ -80,6 +80,7 @@ Katso täydellinen kooste: [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md
 - **4-kerroksinen suojaus:** Cloudflare Proxy (`Full (strict)` SSL) + valinnainen `BLOCK_SCALINGO_HOST=true`, Turnstile (24 h) + `isEmailAllowed` joka pyynnöllä + Origin/CSRF + `/robots.txt`, `requireAuth()` + rate limitit kaikissa API-reiteissä sekä HTTP-turvaotsikot (`next.config.ts`).
 - **Totuus vs. skenaariot:** `/kurssit` ja `/comparethetruth` ovat `read-only`; uusintatenttien ja kurssivalintojen mallinnus tehdään selaimessa `/suunnittelu`-sivulla. Peppi-, iCal- ja Excel-tuonnit näyttävät esikatseludiffin ja varoituksen ennen lähteen datan korvaamista.
 - **Modern Web Guidance v1:** Responsiivisuus (`360/768/1280 px`, mobiilikortit isoille taulukoille, `dvh`, `tabular-nums`, `≥ 44px` kosketuskohteet, `≥ 16px` syötekentät mobiilissa) ja saavutettavuus on koodattu myös sääntöön [modern-web-ui-standards.md](.agents/rules/modern-web-ui-standards.md).
+- **Lighthouse CI & ajastus:** [`.github/workflows/lighthouse-ci.yml`](.github/workflows/lighthouse-ci.yml) ajaa automaattisesti `modern-web-guidance legacy-scan` -tarkistuksen ja Lighthouse CI -auditoinnin (`lighthouserc.json`) koodimuutoksissa sekä joka maanantai aamulla (`0 6 * * 1` UTC) ilman tuotantosalaisuuksia.
 
 ---
 
